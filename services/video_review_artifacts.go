@@ -26,6 +26,9 @@ func ProxyVideoReviewArtifact(c *fiber.Ctx) error {
 	}
 	base := strings.Split(artifactURL, "/download/")[0]
 	suffix := "/jersey"
+	if strings.HasSuffix(c.Path(), "/vision") {
+		suffix = "/vision"
+	}
 	if c.Params("track_id") != "" {
 		suffix = "/tracks/" + url.PathEscape(c.Params("track_id")) + "/thumbnail"
 	}
@@ -72,11 +75,41 @@ func ProxyVideoReviewArtifact(c *fiber.Ctx) error {
 		return fiber.NewError(502, "Model service unavailable")
 	}
 	defer resp.Body.Close()
-	content, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	content, err := io.ReadAll(io.LimitReader(resp.Body, (32<<20)+1))
 	if err != nil {
 		return fiber.NewError(502, "Cannot read model response")
+	}
+	if len(content) > 32<<20 {
+		return fiber.NewError(502, "Model artifact exceeds the prototype size limit")
+	}
+	if suffix == "/vision" {
+		if status, failure := visionArtifactFailure(resp.StatusCode, content); failure != nil {
+			return c.Status(status).JSON(failure)
+		}
 	}
 	c.Set("Content-Type", resp.Header.Get("Content-Type"))
 	c.Set("Cache-Control", "private, no-store")
 	return c.Status(resp.StatusCode).Send(content)
+}
+
+// A completed analysis does not imply that its worker can serve a Vision artifact.
+func visionArtifactFailure(status int, content []byte) (int, fiber.Map) {
+	var failure struct {
+		Detail string `json:"detail"`
+	}
+	_ = json.Unmarshal(content, &failure)
+	if status == http.StatusNotFound {
+		if failure.Detail == "Job not found" {
+			return 410, fiber.Map{"code": "VISION_JOB_NOT_FOUND", "error": "The Modal worker no longer has this tracking job. Run a new tracking job with the updated worker."}
+		}
+		return 503, fiber.Map{"code": "VISION_WORKER_UPGRADE_REQUIRED", "error": "The configured Modal worker does not expose the Vision replay route. Deploy the updated modal_app.py to the existing Modal app, then run a new tracking job."}
+	}
+	if status == http.StatusConflict {
+		message := failure.Detail
+		if message == "" {
+			message = "This job has no Vision replay. Run a new Vision tracking job."
+		}
+		return 409, fiber.Map{"code": "VISION_REPLAY_UNAVAILABLE", "error": message}
+	}
+	return status, nil
 }

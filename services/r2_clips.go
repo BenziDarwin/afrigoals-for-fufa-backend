@@ -14,6 +14,10 @@ import (
 )
 
 func uploadClipFileToR2(ctx context.Context, matchID uint, eventID uint, filePath string) (string, string, error) {
+	return uploadClipFileToR2Key(ctx, matchEventClipObjectKey(matchID, eventID), filePath)
+}
+
+func uploadClipFileToR2Key(ctx context.Context, key, filePath string) (string, string, error) {
 	cfg, err := loadR2Config()
 	if err != nil {
 		return "", "", err
@@ -30,7 +34,6 @@ func uploadClipFileToR2(ctx context.Context, matchID uint, eventID uint, filePat
 	}
 	defer file.Close()
 
-	key := matchEventClipObjectKey(matchID, eventID)
 	if _, err := client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(cfg.Bucket),
 		Key:         aws.String(key),

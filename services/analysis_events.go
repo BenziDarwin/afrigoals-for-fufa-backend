@@ -13,6 +13,7 @@ import (
 	"afrigoals.com/models"
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func ListAnalysisEvents(c *fiber.Ctx) error {
@@ -23,7 +24,7 @@ func ListAnalysisEvents(c *fiber.Ctx) error {
 	q := database.DB.Where("match_id = ?", matchID)
 	q = applyAnalysisEventFilters(c, q)
 
-	if err := q.Preload("Stats").
+	if err := q.Preload("Stats").Preload("Participants").
 		Order("timestamp_seconds ASC").
 		Find(&events).Error; err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
@@ -139,7 +140,7 @@ func GetAnalysisEventByID(c *fiber.Ctx) error {
 	var event models.AnalysisEvent
 	if err := database.DB.
 		Where("match_id = ? AND id = ?", matchID, eventID).
-		Preload("Stats").
+		Preload("Stats").Preload("Participants").
 		First(&event).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
@@ -162,6 +163,9 @@ func GetAnalysisEventByID(c *fiber.Ctx) error {
 }
 
 func CreateAnalysisEvent(c *fiber.Ctx) error {
+	if structuredEventRequested(c) {
+		return SaveStructuredAnalysisEvent(c)
+	}
 	user, err := middleware.GetUserFromContext(c)
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
@@ -307,6 +311,10 @@ func UpdateAnalysisEvent(c *fiber.Ctx) error {
 		})
 	}
 
+	if event.StructuredVersion == 1 || structuredEventRequested(c) {
+		return SaveStructuredAnalysisEvent(c)
+	}
+
 	var req struct {
 		Type              *string         `json:"type"`
 		EventTypeID       *uint           `json:"event_type_id"`
@@ -439,38 +447,53 @@ func UpdateAnalysisEvent(c *fiber.Ctx) error {
 }
 
 func DeleteAnalysisEvent(c *fiber.Ctx) error {
-	matchID := c.Params("match_id")
-	eventID := c.Params("id")
-
+	actor, err := middleware.GetUserFromContext(c)
+	if err != nil {
+		return fiber.ErrUnauthorized
+	}
+	matchID, err := academyID(c, "match_id")
+	if err != nil {
+		return err
+	}
+	id, err := academyID(c, "id")
+	if err != nil {
+		return err
+	}
 	var event models.AnalysisEvent
-	_ = database.DB.Where("match_id = ? AND id = ?", matchID, eventID).First(&event).Error
-
-	result := database.DB.Where("match_id = ? AND id = ?", matchID, eventID).Delete(&models.AnalysisEvent{})
-	if result.Error != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error":   "Failed to delete analysis event",
-			"details": result.Error.Error(),
-		})
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		var match models.Match
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&match, matchID).Error; err != nil {
+			return err
+		}
+		if !middleware.CanAnalyseMatch(actor, &match) {
+			return fiber.ErrForbidden
+		}
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload("Participants").Where("match_id=? AND id=?", matchID, id).First(&event).Error; err != nil {
+			return err
+		}
+		if event.StructuredVersion == 1 {
+			before := event
+			event.Revision++
+			if err := appendEventRevision(tx, event, &before, actor.ID, "DELETE", ""); err != nil {
+				return err
+			}
+		}
+		if err := tx.Delete(&models.AnalysisEvent{}, id).Error; err != nil {
+			return err
+		}
+		if event.StructuredVersion == 1 {
+			return rebuildEventPhases(tx, matchID)
+		}
+		return nil
+	})
+	if err != nil {
+		return captureWriteError(err)
 	}
-
-	if result.RowsAffected == 0 {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
-			"error": "Analysis event not found",
-		})
-	}
-
-	eventManifestWarning := ""
-	if event.ID != 0 {
-		if err := deleteAnalysisEventManifestFromR2(context.Background(), event.MatchID, event.ID); err != nil {
-			eventManifestWarning = err.Error()
+	warning := ""
+	if event.StructuredVersion == 0 {
+		if err := deleteAnalysisEventManifestFromR2(context.Background(), matchID, id); err != nil {
+			warning = err.Error()
 		}
 	}
-
-	return c.JSON(fiber.Map{
-		"success": true,
-		"message": "Analysis event deleted",
-		"data": fiber.Map{
-			"event_manifest_warning": eventManifestWarning,
-		},
-	})
+	return c.JSON(fiber.Map{"success": true, "message": "Analysis event deleted", "data": fiber.Map{"event_manifest_warning": warning}})
 }

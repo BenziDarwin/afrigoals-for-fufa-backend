@@ -2,6 +2,7 @@
 package routes
 
 import (
+	"os"
 	"strings"
 	"time"
 
@@ -43,6 +44,12 @@ func SetupRoutes(app *fiber.App) {
 	// ========================================
 
 	api.Get("/countries", services.ListCountries)
+	api.Get("/public/catalog", services.PublicFootballCatalog)
+	api.Get("/public/matches", services.PublicFixtures)
+	api.Get("/public/matches/:id", services.PublicFixture)
+	api.Get("/public/matches/:id/insights", services.PublicMatchInsights)
+	api.Get("/public/articles", services.PublicArticles)
+	api.Get("/public/articles/:slug", services.PublicArticle)
 
 	// Authentication Routes
 	auth := api.Group("/auth")
@@ -387,9 +394,9 @@ func SetupRoutes(app *fiber.App) {
 		analystMatches.Get("/clips", services.ListMatchClips)
 		analystMatches.Get("/players", services.GetMatchRosterPlayers)
 		analystMatches.Get("/event-types", getCache, services.ListEventTypes)
-		analystMatches.Get("/analysis-events", services.ListAnalysisEvents)
-		analystMatches.Get("/analysis-events/:id", services.GetAnalysisEventByID)
-		analystMatches.Get("/player-reports", services.ListPlayerAnalysisReports)
+		analystMatches.Get("/analysis-events", getCache, services.ListAnalysisEvents)
+		analystMatches.Get("/analysis-events/:id", getCache, services.GetAnalysisEventByID)
+		analystMatches.Get("/player-reports", getCache, services.ListPlayerAnalysisReports)
 		analystMatches.Get("/player-reports/:report_id/pdf", services.DownloadPlayerAnalysisReportPDF)
 		analystMatches.Get("/team-performance/pdf", services.DownloadTeamPerformanceReportPDF)
 
@@ -462,6 +469,7 @@ func SetupRoutes(app *fiber.App) {
 			// NEW: upload to model server + create stored job row in DB
 			analystMatchesWrite.Post("/videos/upload-to-models", services.UploadMatchVideoToModelsAndStoreJob)
 			analystMatchesWrite.Post("/videos/:video_id/analyze-with-models", services.AnalyzeStoredMatchVideoWithModels)
+			analystMatchesWrite.Get("/video-jobs/:job_id/vision", services.ProxyVideoReviewArtifact)
 
 			// Stored job registry (DB)
 			analystMatchesWrite.Post("/video-jobs", services.RegisterStoredMatchVideoJob)
@@ -492,8 +500,19 @@ func SetupRoutes(app *fiber.App) {
 			analystMatchesWrite.Delete("/clips/:event_id", services.DeleteMatchClip)
 
 			// Analysis events
-			analystMatchesWrite.Post("/analysis-events", services.CreateAnalysisEvent)
-			analystMatchesWrite.Put("/analysis-events/:id", services.UpdateAnalysisEvent)
+			analystMatchesWrite.Patch("/analysis-events/:id/pass-allocation", services.AllocatePassParticipants)
+			// Structured (spatial) bodies go to the collection engine; legacy bodies
+			// keep their existing handlers unchanged.
+			if os.Getenv("ENABLE_AI_PASS_REVIEW") == "true" {
+				analystMatchesWrite.Get("/ai-pass-candidates", services.ListAIPassCandidates)
+				analystMatchesWrite.Post("/ai-pass-candidates/import", services.ImportAIPassCandidates)
+				analystMatchesWrite.Post("/ai-pass-candidates/:candidate_id/confirm", services.ConfirmAIPassCandidate)
+				analystMatchesWrite.Post("/ai-pass-candidates/:candidate_id/reject", services.RejectAIPassCandidate)
+			}
+			analystMatchesWrite.Post("/analysis-events", services.SaveAnalysisEventRoute)
+			analystMatchesWrite.Put("/analysis-events/:id", services.SaveAnalysisEventRoute)
+			analystMatchesWrite.Patch("/analysis-events/:id", services.SaveAnalysisEventRoute)
+			analystMatchesWrite.Post("/analysis-events/:id/regenerate-clip", services.RegenerateAutomaticEvidence)
 			analystMatchesWrite.Delete("/analysis-events/:id", services.DeleteAnalysisEvent)
 
 			// Player reports

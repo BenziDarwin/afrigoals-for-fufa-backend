@@ -1,0 +1,405 @@
+package services
+
+import (
+	"afrigoals.com/database"
+	"afrigoals.com/models"
+	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Public projections expose fixture metadata and aggregate analyst counts only, never private reports or player identities.
+type publicFixture struct {
+	ID            uint      `json:"id"`
+	CompetitionID *uint     `json:"competition_id"`
+	Competition   string    `json:"competition"`
+	Category      string    `json:"category"`
+	Country       string    `json:"country"`
+	HomeID        uint      `json:"home_id"`
+	HomeName      string    `json:"home_name"`
+	AwayID        uint      `json:"away_id"`
+	AwayName      string    `json:"away_name"`
+	Date          time.Time `json:"date"`
+	HomeScore     *int      `json:"home_score"`
+	AwayScore     *int      `json:"away_score"`
+	Headline      string    `json:"headline"`
+	Summary       string    `json:"summary"`
+	EventCount    int       `json:"event_count"`
+}
+
+func publicFixturesQuery(db *gorm.DB) *gorm.DB {
+	return db.Table("matches m").Select(`m.id,m.league_id AS competition_id,COALESCE(l.name,'Competition') AS competition,CASE WHEN h.team_type='national' AND a.team_type='national' THEN 'international' ELSE COALESCE(l.competition_type,'club') END AS category,COALESCE(l.country,'') AS country,m.home_club_id AS home_id,h.name AS home_name,m.away_club_id AS away_id,a.name AS away_name,m.date,m.score_home AS home_score,m.score_away AS away_score,COALESCE(p.headline,'') AS headline,COALESCE(p.summary,'') AS summary,(SELECT count(*) FROM analysis_events e WHERE e.match_id=m.id) AS event_count`).Joins("JOIN clubs h ON h.id=m.home_club_id AND h.deleted_at IS NULL").Joins("JOIN clubs a ON a.id=m.away_club_id AND a.deleted_at IS NULL").Joins("LEFT JOIN leagues l ON l.id=m.league_id AND l.deleted_at IS NULL").Joins("LEFT JOIN match_publications p ON p.match_id=m.id AND p.withdrawn_at IS NULL AND p.published_at <= ?", time.Now().UTC()).Where("m.deleted_at IS NULL")
+}
+func PublicFixtures(c *fiber.Ctx) error {
+	rows := []publicFixture{}
+	if err := publicFixturesQuery(database.DB).Order("m.date DESC,m.id DESC").Limit(200).Scan(&rows).Error; err != nil {
+		return academyWriteError(err)
+	}
+	c.Set("Cache-Control", "no-store")
+	return c.JSON(fiber.Map{"matches": rows})
+}
+func PublicFixture(c *fiber.Ctx) error {
+	id, err := strconv.ParseUint(c.Params("id"), 10, 32)
+	if err != nil || id == 0 {
+		return fiber.ErrNotFound
+	}
+	var row publicFixture
+	result := publicFixturesQuery(database.DB).Where("m.id=?", id).Scan(&row)
+	if result.Error != nil {
+		return academyWriteError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fiber.ErrNotFound
+	}
+	c.Set("Cache-Control", "no-store")
+	var events []models.AnalysisEvent
+	if err := database.DB.Select("type,team_id,notes,pitch_zone,outcome").Where("match_id=?", id).Find(&events).Error; err != nil {
+		return academyWriteError(err)
+	}
+	return c.JSON(fiber.Map{"match": row, "statistics": aggregatePublicEvents(row, events)})
+}
+
+type publicLineupPlayer struct {
+	Name         string `json:"name"`
+	JerseyNumber int    `json:"jersey_number"`
+	Position     string `json:"position"`
+}
+
+type publicMatchLineup struct {
+	ClubID      uint                 `json:"club_id"`
+	ClubName    string               `json:"club_name"`
+	Formation   string               `json:"formation"`
+	Starting    []publicLineupPlayer `json:"starting"`
+	Substitutes []publicLineupPlayer `json:"substitutes"`
+}
+
+type publicStandingTeam struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
+}
+
+type publicStandingResult struct {
+	HomeID    uint `gorm:"column:home_id"`
+	AwayID    uint `gorm:"column:away_id"`
+	HomeScore int  `gorm:"column:home_score"`
+	AwayScore int  `gorm:"column:away_score"`
+}
+
+type publicStanding struct {
+	Position       int    `json:"position"`
+	ClubID         uint   `json:"club_id"`
+	ClubName       string `json:"club_name"`
+	Played         int    `json:"played"`
+	Won            int    `json:"won"`
+	Drawn          int    `json:"drawn"`
+	Lost           int    `json:"lost"`
+	GoalsFor       int    `json:"goals_for"`
+	GoalsAgainst   int    `json:"goals_against"`
+	GoalDifference int    `json:"goal_difference"`
+	Points         int    `json:"points"`
+}
+
+type publicMeeting struct {
+	ID          uint      `json:"id"`
+	Date        time.Time `json:"date"`
+	Competition string    `json:"competition"`
+	HomeName    string    `json:"home_name"`
+	AwayName    string    `json:"away_name"`
+	HomeScore   *int      `json:"home_score"`
+	AwayScore   *int      `json:"away_score"`
+}
+
+func calculatePublicStandings(teams []publicStandingTeam, results []publicStandingResult) []publicStanding {
+	rows := make(map[uint]*publicStanding, len(teams))
+	for _, team := range teams {
+		rows[team.ID] = &publicStanding{ClubID: team.ID, ClubName: team.Name}
+	}
+	for _, result := range results {
+		home, homeExists := rows[result.HomeID]
+		away, awayExists := rows[result.AwayID]
+		if !homeExists || !awayExists {
+			continue
+		}
+		home.Played++
+		away.Played++
+		home.GoalsFor += result.HomeScore
+		home.GoalsAgainst += result.AwayScore
+		away.GoalsFor += result.AwayScore
+		away.GoalsAgainst += result.HomeScore
+		switch {
+		case result.HomeScore > result.AwayScore:
+			home.Won++
+			home.Points += 3
+			away.Lost++
+		case result.HomeScore < result.AwayScore:
+			away.Won++
+			away.Points += 3
+			home.Lost++
+		default:
+			home.Drawn++
+			away.Drawn++
+			home.Points++
+			away.Points++
+		}
+	}
+	standings := make([]publicStanding, 0, len(rows))
+	for _, row := range rows {
+		row.GoalDifference = row.GoalsFor - row.GoalsAgainst
+		standings = append(standings, *row)
+	}
+	sort.Slice(standings, func(i, j int) bool {
+		a, b := standings[i], standings[j]
+		if a.Points != b.Points {
+			return a.Points > b.Points
+		}
+		if a.GoalDifference != b.GoalDifference {
+			return a.GoalDifference > b.GoalDifference
+		}
+		if a.GoalsFor != b.GoalsFor {
+			return a.GoalsFor > b.GoalsFor
+		}
+		if a.Won != b.Won {
+			return a.Won > b.Won
+		}
+		return strings.ToLower(a.ClubName) < strings.ToLower(b.ClubName)
+	})
+	for i := range standings {
+		standings[i].Position = i + 1
+	}
+	return standings
+}
+
+func PublicMatchInsights(c *fiber.Ctx) error {
+	id, err := strconv.ParseUint(c.Params("id"), 10, 32)
+	if err != nil || id == 0 {
+		return fiber.ErrNotFound
+	}
+	var match publicFixture
+	result := publicFixturesQuery(database.DB).Where("m.id=?", id).Scan(&match)
+	if result.Error != nil {
+		return academyWriteError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fiber.ErrNotFound
+	}
+
+	clubNames := map[uint]string{match.HomeID: match.HomeName, match.AwayID: match.AwayName}
+	formations := []models.Formation{}
+	if err := database.DB.Preload("Lineup").Preload("Substitutes").
+		Where("match_id = ?", id).Order("id ASC").Find(&formations).Error; err != nil {
+		return academyWriteError(err)
+	}
+	lineups := make([]publicMatchLineup, 0, len(formations))
+	for _, formation := range formations {
+		clubName, isMatchClub := clubNames[formation.ClubID]
+		if !isMatchClub {
+			continue
+		}
+		lineup := publicMatchLineup{
+			ClubID:      formation.ClubID,
+			ClubName:    clubName,
+			Formation:   formation.Formation,
+			Starting:    make([]publicLineupPlayer, 0, len(formation.Lineup)),
+			Substitutes: make([]publicLineupPlayer, 0, len(formation.Substitutes)),
+		}
+		for _, player := range formation.Lineup {
+			lineup.Starting = append(lineup.Starting, publicLineupPlayer{
+				Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
+			})
+		}
+		for _, player := range formation.Substitutes {
+			lineup.Substitutes = append(lineup.Substitutes, publicLineupPlayer{
+				Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
+			})
+		}
+		lineups = append(lineups, lineup)
+	}
+
+	standings := []publicStanding{}
+	if match.CompetitionID != nil {
+		teams := []publicStandingTeam{}
+		if err := database.DB.Table("clubs").
+			Select("id, name").
+			Where("deleted_at IS NULL AND (id IN (SELECT club_id FROM club_leagues WHERE league_id = ?) OR id IN (SELECT home_club_id FROM matches WHERE league_id = ? AND deleted_at IS NULL) OR id IN (SELECT away_club_id FROM matches WHERE league_id = ? AND deleted_at IS NULL))",
+				*match.CompetitionID, *match.CompetitionID, *match.CompetitionID).
+			Order("name, id").Scan(&teams).Error; err != nil {
+			return academyWriteError(err)
+		}
+		results := []publicStandingResult{}
+		if err := database.DB.Table("matches").
+			Select("home_club_id AS home_id, away_club_id AS away_id, score_home AS home_score, score_away AS away_score").
+			Where("league_id = ? AND deleted_at IS NULL AND score_home IS NOT NULL AND score_away IS NOT NULL", *match.CompetitionID).
+			Find(&results).Error; err != nil {
+			return academyWriteError(err)
+		}
+		standings = calculatePublicStandings(teams, results)
+	}
+
+	meetings := []publicFixture{}
+	if err := publicFixturesQuery(database.DB).
+		Where("((m.home_club_id = ? AND m.away_club_id = ?) OR (m.home_club_id = ? AND m.away_club_id = ?)) AND m.id <> ? AND m.date < ? AND m.score_home IS NOT NULL AND m.score_away IS NOT NULL",
+			match.HomeID, match.AwayID, match.AwayID, match.HomeID, id, match.Date).
+		Order("m.date DESC, m.id DESC").Limit(10).Scan(&meetings).Error; err != nil {
+		return academyWriteError(err)
+	}
+	headToHead := make([]publicMeeting, 0, len(meetings))
+	for _, meeting := range meetings {
+		headToHead = append(headToHead, publicMeeting{
+			ID: meeting.ID, Date: meeting.Date, Competition: meeting.Competition,
+			HomeName: meeting.HomeName, AwayName: meeting.AwayName,
+			HomeScore: meeting.HomeScore, AwayScore: meeting.AwayScore,
+		})
+	}
+
+	c.Set("Cache-Control", "no-store")
+	return c.JSON(fiber.Map{
+		"lineups":      lineups,
+		"table":        standings,
+		"head_to_head": headToHead,
+	})
+}
+
+type publicArticle struct {
+	ID            uint       `json:"id"`
+	Title         string     `json:"title"`
+	Slug          string     `json:"slug"`
+	Excerpt       string     `json:"excerpt"`
+	Content       string     `json:"content,omitempty"`
+	FeaturedImage string     `json:"featured_image"`
+	Category      string     `json:"category"`
+	AuthorName    string     `json:"author_name"`
+	PublishedAt   *time.Time `json:"published_at"`
+}
+
+func publicArticlesQuery(db *gorm.DB, detail bool) *gorm.DB {
+	fields := "id,title,slug,excerpt,featured_image,category,author_name,published_at"
+	if detail {
+		fields += ",content"
+	}
+	return db.Table("articles").Select(fields).Where("deleted_at IS NULL AND published=true AND published_at IS NOT NULL AND published_at <= ?", time.Now().UTC())
+}
+func PublicArticles(c *fiber.Ctx) error {
+	rows := []publicArticle{}
+	if err := publicArticlesQuery(database.DB, false).Order("published_at DESC,id DESC").Limit(50).Scan(&rows).Error; err != nil {
+		return academyWriteError(err)
+	}
+	c.Set("Cache-Control", "no-store")
+	return c.JSON(fiber.Map{"articles": rows})
+}
+func PublicArticle(c *fiber.Ctx) error {
+	var row publicArticle
+	result := publicArticlesQuery(database.DB, true).Where("slug=?", c.Params("slug")).Scan(&row)
+	if result.Error != nil {
+		return academyWriteError(result.Error)
+	}
+	if result.RowsAffected == 0 {
+		return fiber.ErrNotFound
+	}
+	c.Set("Cache-Control", "no-store")
+	return c.JSON(fiber.Map{"article": row})
+}
+
+type publicTeamStats struct {
+	TeamID          uint           `json:"team_id"`
+	Name            string         `json:"name"`
+	EventCount      int            `json:"event_count"`
+	Types           map[string]int `json:"types"`
+	Zones           map[string]int `json:"zones"`
+	CompletedPasses int            `json:"completed_passes"`
+	FailedPasses    int            `json:"failed_passes"`
+	UnknownPasses   int            `json:"unknown_passes"`
+}
+type publicMatchStats struct {
+	Total      int             `json:"total_events"`
+	ZoneTagged int             `json:"zone_tagged_events"`
+	Unassigned int             `json:"unassigned_events"`
+	Home       publicTeamStats `json:"home"`
+	Away       publicTeamStats `json:"away"`
+}
+
+func aggregatePublicEvents(match publicFixture, events []models.AnalysisEvent) publicMatchStats {
+	makeTeam := func(id uint, name string) publicTeamStats {
+		return publicTeamStats{TeamID: id, Name: name, Types: map[string]int{}, Zones: map[string]int{}}
+	}
+	result := publicMatchStats{Total: len(events), Home: makeTeam(match.HomeID, match.HomeName), Away: makeTeam(match.AwayID, match.AwayName)}
+	for _, event := range events {
+		if event.PitchZone != nil && strings.TrimSpace(*event.PitchZone) != "" {
+			result.ZoneTagged++
+		}
+		id := uint(0)
+		if event.TeamID != nil {
+			id = *event.TeamID
+		} else if event.Notes != nil && strings.HasPrefix(strings.TrimSpace(*event.Notes), "team:") {
+			name := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(*event.Notes), "team:"))
+			if strings.EqualFold(name, match.HomeName) {
+				id = match.HomeID
+			} else if strings.EqualFold(name, match.AwayName) {
+				id = match.AwayID
+			}
+		}
+		var team *publicTeamStats
+		if id == match.HomeID {
+			team = &result.Home
+		} else if id == match.AwayID {
+			team = &result.Away
+		} else {
+			result.Unassigned++
+			continue
+		}
+		team.EventCount++
+		team.Types[event.Type]++
+		if event.PitchZone != nil {
+			zone := strings.TrimSpace(*event.PitchZone)
+			if zone != "" {
+				team.Zones[zone]++
+			}
+		}
+		outcome := ""
+		if event.Outcome != nil {
+			outcome = strings.ToLower(strings.TrimSpace(*event.Outcome))
+		}
+		if event.Type == "pass_completed" {
+			team.CompletedPasses++
+		} else if event.Type == "pass_failed" {
+			team.FailedPasses++
+		} else if event.Type == "pass" {
+			switch outcome {
+			case "completed", "successful", "success":
+				team.CompletedPasses++
+			case "incomplete", "unsuccessful", "failed":
+				team.FailedPasses++
+			default:
+				team.UnknownPasses++
+			}
+		}
+	}
+	return result
+}
+func PublicFootballCatalog(c *fiber.Ctx) error {
+	type clubRow struct {
+		ID         uint   `json:"id"`
+		Name       string `json:"name"`
+		Country    string `json:"country"`
+		TeamType   string `json:"team_type"`
+		IsExternal bool   `json:"is_external"`
+	}
+	type leagueRow struct {
+		ID              uint   `json:"id"`
+		Name            string `json:"name"`
+		Country         string `json:"country"`
+		CompetitionType string `json:"competition_type"`
+	}
+	clubs := []clubRow{}
+	leagues := []leagueRow{}
+	if err := database.DB.Table("clubs").Select("id,name,country,team_type,is_external").Where("deleted_at IS NULL").Order("name,id").Scan(&clubs).Error; err != nil {
+		return academyWriteError(err)
+	}
+	if err := database.DB.Table("leagues").Select("id,name,country,competition_type").Where("deleted_at IS NULL").Order("name,id").Scan(&leagues).Error; err != nil {
+		return academyWriteError(err)
+	}
+	c.Set("Cache-Control", "no-store")
+	return c.JSON(fiber.Map{"clubs": clubs, "leagues": leagues})
+}

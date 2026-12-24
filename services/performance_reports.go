@@ -92,10 +92,18 @@ func loadMatchPerformanceInputs(ctx context.Context, matchID uint) (*matchPerfor
 // LeagueAdmin/ClubManager reuse canReviewMatch (match_report_reviews.go),
 // which is already club/league scoped via middleware.CanManageClub.
 func canViewMatchPerformance(user *models.User, match *models.Match) bool {
+	if user == nil || match == nil {
+		return false
+	}
 	if user.Role == models.AfrigoalsAdmin || user.Role == models.DataAnalyst {
 		return true
 	}
-	return canReviewMatch(user, match)
+	if canReviewMatch(user, match) {
+		return true
+	}
+	return user.Role == models.Coach &&
+		(canReadDistributedTeamMatchReport(user, match.HomeClubID, match.ID) ||
+			canReadDistributedTeamMatchReport(user, match.AwayClubID, match.ID))
 }
 
 type teamPerformanceIntelligence struct {
