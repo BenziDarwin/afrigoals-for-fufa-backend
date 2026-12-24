@@ -989,6 +989,12 @@ func buildMatchClipResponse(matchID uint, eventID uint, clipURL string, event mo
 // ffmpeg, and uploads the result to R2. Actual cutting is bounded by
 // clipCutSemaphore so batch requests cannot start unbounded ffmpeg processes.
 func cutClipToR2(ctx context.Context, matchID uint, eventID uint, videoURL string, startSec int, durationSec int) (string, string, error) {
+	return cutClipToR2Key(ctx, matchEventClipObjectKey(matchID, eventID), videoURL, startSec, durationSec)
+}
+func cutClipToR2Key(ctx context.Context, key, videoURL string, startSec, durationSec int) (string, string, error) {
+	if strings.HasPrefix(videoURL, "/uploads/") {
+		videoURL = filepath.Join(".", filepath.FromSlash(strings.TrimPrefix(videoURL, "/")))
+	}
 	clipsDir := filepath.Join(os.TempDir(), "afrigoals-clips")
 	if err := os.MkdirAll(clipsDir, 0755); err != nil {
 		return "", "", err
@@ -1003,14 +1009,19 @@ func cutClipToR2(ctx context.Context, matchID uint, eventID uint, videoURL strin
 	clipCutSemaphore <- struct{}{}
 	defer func() { <-clipCutSemaphore }()
 
-	outputPath := filepath.Join(clipsDir, fmt.Sprintf("clip_event_%d.mp4", eventID))
+	outputFile, err := os.CreateTemp(clipsDir, "evidence-*.mp4")
+	if err != nil {
+		return "", "", err
+	}
+	outputPath := outputFile.Name()
+	outputFile.Close()
 	defer os.Remove(outputPath)
 
 	if err := ffmpegCutClipToH264Faststart(inputPath, outputPath, startSec, durationSec); err != nil {
 		return "", "", err
 	}
 
-	objectKey, clipURL, err := uploadClipFileToR2(ctx, matchID, eventID, outputPath)
+	objectKey, clipURL, err := uploadClipFileToR2Key(ctx, key, outputPath)
 	if err != nil {
 		return "", "", fmt.Errorf("R2 upload failed: %w", err)
 	}

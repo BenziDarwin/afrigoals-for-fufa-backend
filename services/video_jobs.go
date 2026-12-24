@@ -504,6 +504,9 @@ func createVideoFormFile(writer *multipart.Writer, fieldName string, filename st
 
 // modelUploadExtras carries optional commentary inputs for the model upload.
 type modelUploadExtras struct {
+	VideoID             uint
+	AnalysisMode        string
+	SourceStartSeconds  int
 	CommentaryAudioPath string // mp3 attached as commentary_audio when set
 	CommentaryError     string // reason commentary extraction failed, forwarded as commentary_error
 }
@@ -551,6 +554,13 @@ func uploadLocalVideoToModel(matchID uint, userID uint, filename string, videoPa
 		_ = writer.WriteField("match_id", fmt.Sprintf("%d", matchID))
 		_ = writer.WriteField("requested_by_user_id", fmt.Sprintf("%d", userID))
 		_ = writer.WriteField("use_commentary", "true")
+		if extras.AnalysisMode != "" {
+			_ = writer.WriteField("analysis_mode", extras.AnalysisMode)
+			if extras.VideoID > 0 {
+				_ = writer.WriteField("video_id", strconv.FormatUint(uint64(extras.VideoID), 10))
+			}
+			_ = writer.WriteField("source_start_seconds", strconv.Itoa(extras.SourceStartSeconds))
+		}
 
 		if extras.CommentaryError != "" {
 			_ = writer.WriteField("commentary_error", extras.CommentaryError)
@@ -736,6 +746,21 @@ func UploadMatchVideoToModelsAndStoreJob(c *fiber.Ctx) error {
 // Sends the already-selected/stored match video to the model server and stores
 // the resulting job against this match.
 func AnalyzeStoredMatchVideoWithModels(c *fiber.Ctx) error {
+	var prototype struct {
+		AnalysisMode string `json:"analysis_mode"`
+		StartSeconds int    `json:"start_seconds"`
+	}
+	if len(c.Body()) > 0 && strings.Contains(c.Get("Content-Type"), "application/json") {
+		if err := c.BodyParser(&prototype); err != nil {
+			return fiber.NewError(400, "Invalid prototype request")
+		}
+	}
+	if prototype.AnalysisMode != "" && prototype.AnalysisMode != "vision_01" {
+		return fiber.NewError(400, "Unknown analysis mode")
+	}
+	if prototype.StartSeconds < 0 || prototype.StartSeconds > 86400 {
+		return fiber.NewError(400, "Invalid clip start")
+	}
 	matchID, err := parseMatchIDParam(c)
 	if err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": err.Error()})
@@ -819,7 +844,24 @@ func AnalyzeStoredMatchVideoWithModels(c *fiber.Ctx) error {
 		modelVideoPath = maskedTmpPath
 	}
 
-	up, statusCode, body, err := uploadLocalVideoToModel(matchID, userID, filename, modelVideoPath, modelUploadExtras{})
+	extras := modelUploadExtras{AnalysisMode: prototype.AnalysisMode, SourceStartSeconds: prototype.StartSeconds, VideoID: video.ID}
+	requestJSON := ""
+	if prototype.AnalysisMode == "vision_01" {
+		sample, err := os.CreateTemp("", "afrigoals-vision-*.mp4")
+		if err != nil {
+			return fiber.NewError(500, "Cannot prepare prototype clip")
+		}
+		samplePath := sample.Name()
+		_ = sample.Close()
+		defer os.Remove(samplePath)
+		if err := ffmpegCutClipToH264Faststart(modelVideoPath, samplePath, prototype.StartSeconds, 30); err != nil {
+			return fiber.NewError(422, "Cannot extract a 30-second clip at this time")
+		}
+		modelVideoPath = samplePath
+		filename = "vision-30s.mp4"
+		requestJSON = string(mustMarshalJSON(fiber.Map{"vision_request": fiber.Map{"analysis_mode": "vision_01", "source_start_seconds": prototype.StartSeconds, "video_id": video.ID}}))
+	}
+	up, statusCode, body, err := uploadLocalVideoToModel(matchID, userID, filename, modelVideoPath, extras)
 	if err != nil {
 		log.Printf(
 			"analyze-with-models: model upload failed match_id=%d video_id=%d model_url=%q status=%d err=%v body=%s",
@@ -844,6 +886,7 @@ func AnalyzeStoredMatchVideoWithModels(c *fiber.Ctx) error {
 		OriginalFilename:  filename,
 		ModelMessage:      up.Message,
 		VideoID:           &video.ID,
+		ResultJSON:        requestJSON,
 	}
 
 	if err := database.DB.Create(&job).Error; err != nil {
@@ -1212,6 +1255,12 @@ func FetchAndStoreVideoJobResult(c *fiber.Ctx) error {
 				return c.Status(502).JSON(fiber.Map{"error": "failed to save tracking trace to Cloudflare R2", "detail": uploadErr.Error()})
 			}
 			setResultString(result, "tracking_trace", traceURL)
+		}
+	}
+	var previous map[string]any
+	if json.Unmarshal([]byte(job.ResultJSON), &previous) == nil {
+		if values, ok := result.(map[string]any); ok && previous["vision_request"] != nil {
+			values["vision_request"] = previous["vision_request"]
 		}
 	}
 	job.ResultJSON = compactJSON(mustMarshalJSON(result))

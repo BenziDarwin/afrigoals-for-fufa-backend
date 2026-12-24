@@ -12,6 +12,7 @@ type Player struct {
 	UUID                 string     `gorm:"type:uuid;uniqueIndex" json:"uuid"`
 	ClubID               uint       `gorm:"index:idx_players_club_jersey,unique,where:deleted_at IS NULL AND club_id > 0 AND jersey_number > 0"` // FK to Club ID
 	Club                 Club       `gorm:"foreignKey:ClubID"`
+	PersonID             *uint      `gorm:"index" json:"person_id,omitempty"`
 	Name                 string     `json:"name"`
 	NationalTeamID       *uint      `gorm:"index:idx_players_national_jersey,unique,where:deleted_at IS NULL AND national_jersey_number > 0" json:"national_team_id"`
 	NationalTeam         *Club      `gorm:"foreignKey:NationalTeamID" json:"national_team,omitempty"`

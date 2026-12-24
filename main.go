@@ -1,6 +1,8 @@
 package main
 
 import (
+	"afrigoals.com/services"
+	"context"
 	"flag"
 	"fmt"
 	"log"
@@ -64,6 +66,7 @@ func main() {
 	database.ConnectDB()
 	database.InitDB()
 
+	services.StartAutomaticEvidenceWorker(context.Background())
 	routes.SetupRoutes(app)
 
 	log.Println("Server starting on port 6767...")

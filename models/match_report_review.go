@@ -47,6 +47,19 @@ type MatchReportReview struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type TeamMatchReport struct {
+	ID              uint                    `gorm:"primaryKey" json:"id"`
+	MatchID         uint                    `gorm:"not null;uniqueIndex:idx_team_match_report,priority:1" json:"match_id"`
+	ClubID          uint                    `gorm:"not null;uniqueIndex:idx_team_match_report,priority:2" json:"club_id"`
+	Status          MatchReportReviewStatus `gorm:"size:32;not null;default:'draft';index" json:"status"`
+	Summary         string                  `gorm:"type:text" json:"summary"`
+	Recommendations string                  `gorm:"type:text" json:"recommendations"`
+	Snapshot        JSONB                   `gorm:"type:jsonb" json:"snapshot"`
+	AuthoredBy      uint                    `gorm:"not null" json:"authored_by"`
+	CreatedAt       time.Time               `json:"created_at"`
+	UpdatedAt       time.Time               `json:"updated_at"`
+}
+
 func (MatchReportReview) TableName() string { return "match_report_reviews" }
 
 func (r *MatchReportReview) BeforeCreate(tx *gorm.DB) error {

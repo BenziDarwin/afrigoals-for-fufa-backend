@@ -9,8 +9,10 @@ import (
 // AnalysisEvent represents a tagged event during match video analysis
 // Used by data analysts to mark key moments (goals, shots, fouls, etc.)
 type AnalysisEvent struct {
-	ID   uint      `gorm:"primaryKey" json:"id"`
-	UUID uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();uniqueIndex" json:"uuid"`
+	ClientEventID     *string   `gorm:"type:uuid" json:"client_event_id,omitempty"`
+	ClientPayloadHash *string   `json:"-"`
+	ID                uint      `gorm:"primaryKey" json:"id"`
+	UUID              uuid.UUID `gorm:"type:uuid;default:gen_random_uuid();uniqueIndex" json:"uuid"`
 
 	// Match and video references. VideoID is optional: an analyst may tag
 	// events before a video has been attached to the match.
@@ -40,6 +42,20 @@ type AnalysisEvent struct {
 	Notes           *string  `gorm:"type:text" json:"notes,omitempty"`
 	ConfidenceScore *float64 `json:"confidence_score,omitempty"`
 
+	StructuredVersion  int      `gorm:"not null;default:0" json:"structured_version"`
+	StartX             *float64 `json:"start_x,omitempty"`
+	StartY             *float64 `json:"start_y,omitempty"`
+	EndX               *float64 `json:"end_x,omitempty"`
+	EndY               *float64 `json:"end_y,omitempty"`
+	Period             int      `gorm:"not null;default:0" json:"period"`
+	AttackingDirection string   `gorm:"not null;default:'UNKNOWN'" json:"attacking_direction"`
+	Source             string   `gorm:"not null;default:'LEGACY'" json:"source"`
+	UpdatedBy          *uint    `json:"updated_by,omitempty"`
+	Revision           int      `gorm:"not null;default:0" json:"revision"`
+	PossessionID       *uint    `gorm:"index" json:"possession_id,omitempty"`
+	SequenceID         *uint    `gorm:"index" json:"sequence_id,omitempty"`
+	PossessionBoundary string   `gorm:"not null;default:''" json:"possession_boundary"`
+
 	// Associated clip (if generated)
 	ClipURL *string `gorm:"size:500" json:"clip_url,omitempty"`
 
@@ -63,10 +79,32 @@ type AnalysisEvent struct {
 	// the two tables reference each other and AutoMigrate cannot order a cycle,
 	// so this keeps Preload("Stats") working while leaving the only foreign key
 	// on the child, where it already exists.
-	Match     *Match              `gorm:"foreignKey:MatchID;constraint:OnDelete:CASCADE" json:"match,omitempty"`
-	Player    *Player             `gorm:"foreignKey:PlayerID" json:"player,omitempty"`
-	EventType *EventType          `gorm:"foreignKey:EventTypeID" json:"event_type,omitempty"`
-	Stats     *AnalysisEventStats `gorm:"foreignKey:AnalysisEventID;references:ID;constraint:OnDelete:CASCADE" json:"stats,omitempty"`
+	Match        *Match              `gorm:"foreignKey:MatchID;constraint:OnDelete:CASCADE" json:"match,omitempty"`
+	Player       *Player             `gorm:"foreignKey:PlayerID" json:"player,omitempty"`
+	EventType    *EventType          `gorm:"foreignKey:EventTypeID" json:"event_type,omitempty"`
+	Stats        *AnalysisEventStats `gorm:"foreignKey:AnalysisEventID;references:ID;constraint:OnDelete:CASCADE" json:"stats,omitempty"`
+	Participants []EventParticipant  `gorm:"foreignKey:EventID" json:"participants,omitempty"`
+}
+
+type EventParticipant struct {
+	ID       uint   `gorm:"primaryKey" json:"id"`
+	EventID  uint   `gorm:"not null;uniqueIndex:idx_event_participant,priority:1" json:"event_id"`
+	PlayerID uint   `gorm:"not null;uniqueIndex:idx_event_participant,priority:2" json:"player_id"`
+	Role     string `gorm:"not null;uniqueIndex:idx_event_participant,priority:3" json:"role"`
+}
+
+type AnalysisEventRevision struct {
+	ID              uint      `gorm:"primaryKey" json:"id"`
+	EventID         *uint     `json:"event_id,omitempty"`
+	OriginalEventID uint      `json:"original_event_id"`
+	MatchID         uint      `json:"match_id"`
+	Revision        int       `json:"revision"`
+	Action          string    `json:"action"`
+	BeforeSnapshot  JSONB     `gorm:"type:jsonb" json:"before_snapshot,omitempty"`
+	AfterSnapshot   JSONB     `gorm:"type:jsonb" json:"after_snapshot,omitempty"`
+	ChangedBy       uint      `json:"changed_by"`
+	Reason          string    `json:"reason"`
+	CreatedAt       time.Time `json:"created_at"`
 }
 
 // TableName specifies the table name for GORM
