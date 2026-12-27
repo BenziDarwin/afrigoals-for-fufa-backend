@@ -393,9 +393,13 @@ func SetupRoutes(app *fiber.App) {
 		// do not cache this list or deleted clips can reappear until cache expiry.
 		analystMatches.Get("/clips", services.ListMatchClips)
 		analystMatches.Get("/players", services.GetMatchRosterPlayers)
+		analystMatches.Get("/substitutions", services.ListMatchSubstitutions)
 		analystMatches.Get("/event-types", getCache, services.ListEventTypes)
-		analystMatches.Get("/analysis-events", getCache, services.ListAnalysisEvents)
+		analystMatches.Get("/analysis-events", services.ListAnalysisEvents)
 		analystMatches.Get("/analysis-events/:id", getCache, services.GetAnalysisEventByID)
+		analystMatches.Get("/team-behaviour", middleware.MatchWorkspaceAccess(), services.GetTeamBehaviour)
+		analystMatches.Get("/team-behaviour/possessions", middleware.MatchWorkspaceAccess(), services.ListObservedPhases)
+		analystMatches.Get("/team-behaviour/sequences", middleware.MatchWorkspaceAccess(), services.ListObservedPhases)
 		analystMatches.Get("/player-reports", getCache, services.ListPlayerAnalysisReports)
 		analystMatches.Get("/player-reports/:report_id/pdf", services.DownloadPlayerAnalysisReportPDF)
 		analystMatches.Get("/team-performance/pdf", services.DownloadTeamPerformanceReportPDF)
@@ -457,6 +461,7 @@ func SetupRoutes(app *fiber.App) {
 		{
 			// Existing chunked upload endpoints
 			analystMatchesWrite.Put("/score", services.UpdateAnalystMatchScore)
+			analystMatchesWrite.Post("/substitutions", services.CreateMatchSubstitution)
 			analystMatchesWrite.Post("/videos/direct-upload/init", services.InitR2MatchVideoUpload)
 			analystMatchesWrite.Post("/videos/direct-upload/complete", services.CompleteR2MatchVideoUpload)
 			analystMatchesWrite.Post("/videos/upload", services.UploadMatchVideo)

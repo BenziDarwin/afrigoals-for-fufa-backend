@@ -63,9 +63,15 @@ func PublicFixture(c *fiber.Ctx) error {
 }
 
 type publicLineupPlayer struct {
-	Name         string `json:"name"`
-	JerseyNumber int    `json:"jersey_number"`
-	Position     string `json:"position"`
+	PlayerID     uint    `json:"player_id"`
+	X            float64 `json:"x"`
+	Y            float64 `json:"y"`
+	Goals        int     `json:"goals"`
+	YellowCards  int     `json:"yellow_cards"`
+	RedCards     int     `json:"red_cards"`
+	Name         string  `json:"name"`
+	JerseyNumber int     `json:"jersey_number"`
+	Position     string  `json:"position"`
 }
 
 type publicMatchLineup struct {
@@ -207,17 +213,47 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 		}
 		for _, player := range formation.Lineup {
 			lineup.Starting = append(lineup.Starting, publicLineupPlayer{
-				Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
+				PlayerID: player.PlayerID, X: player.X, Y: player.Y, Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
 			})
 		}
 		for _, player := range formation.Substitutes {
 			lineup.Substitutes = append(lineup.Substitutes, publicLineupPlayer{
-				Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
+				PlayerID: player.PlayerID, Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
 			})
 		}
 		lineups = append(lineups, lineup)
 	}
 
+	roster, err := substitutionRoster(database.DB, models.Match{Model: gorm.Model{ID: uint(id)}, HomeClubID: match.HomeID, AwayClubID: match.AwayID})
+	if err != nil {
+		return academyWriteError(err)
+	}
+	matchEvents := []models.AnalysisEvent{}
+	if err := database.DB.Select("id,type,team_id,player_id,secondary_player_id,timestamp_seconds,match_clock_seconds,period,video_id").Where("match_id=? AND type IN ?", id, []string{"substitution", "goal", "yellow_card", "red_card"}).Order("timestamp_seconds,id").Find(&matchEvents).Error; err != nil {
+		return academyWriteError(err)
+	}
+	for i := range lineups {
+		applyBadges := func(players []publicLineupPlayer) {
+			for j := range players {
+				for _, e := range matchEvents {
+					if e.PlayerID == nil || *e.PlayerID != players[j].PlayerID || e.TeamID != nil && *e.TeamID != lineups[i].ClubID {
+						continue
+					}
+					switch e.Type {
+					case "goal":
+						players[j].Goals++
+					case "yellow_card":
+						players[j].YellowCards++
+					case "red_card":
+						players[j].RedCards++
+					}
+				}
+			}
+		}
+		applyBadges(lineups[i].Starting)
+		applyBadges(lineups[i].Substitutes)
+	}
+	substitutions := substitutionViews(roster, matchEvents)
 	standings := []publicStanding{}
 	if match.CompetitionID != nil {
 		teams := []publicStandingTeam{}
@@ -256,9 +292,10 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 
 	c.Set("Cache-Control", "no-store")
 	return c.JSON(fiber.Map{
-		"lineups":      lineups,
-		"table":        standings,
-		"head_to_head": headToHead,
+		"lineups":       lineups,
+		"substitutions": substitutions,
+		"table":         standings,
+		"head_to_head":  headToHead,
 	})
 }
 

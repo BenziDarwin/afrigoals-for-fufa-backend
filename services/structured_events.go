@@ -162,6 +162,9 @@ func ListAnalysisEventRevisions(c *fiber.Ctx) error {
 }
 
 func validateStructuredEvent(tx *gorm.DB, event *models.AnalysisEvent, match models.Match, creating bool) error {
+	if event.Type == "substitution" {
+		return fiber.NewError(409, "Use the substitution control for this event")
+	}
 	if math.IsNaN(event.TimestampSeconds) || math.IsInf(event.TimestampSeconds, 0) || event.TimestampSeconds < 0 {
 		return fiber.NewError(400, "Timestamp must be a non-negative playback time")
 	}
@@ -486,6 +489,9 @@ func SaveStructuredAnalysisEvent(c *fiber.Ctx) error {
 			}
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload("Participants").Where("match_id=? AND id=?", matchID, id).First(&event).Error; err != nil {
 				return err
+			}
+			if event.Type == "substitution" {
+				return fiber.NewError(409, "Use the substitution control to correct this event")
 			}
 			var request struct {
 				ExpectedRevision *int `json:"expected_revision"`
