@@ -30,14 +30,15 @@ type Organisation struct {
 }
 
 type CompetitionSeason struct {
-	ID        uint      `gorm:"primaryKey" json:"id"`
-	UUID      uuid.UUID `gorm:"type:uuid;default:gen_random_uuid()" json:"uuid"`
-	LeagueID  uint      `json:"league_id"`
-	Name      string    `json:"name"`
-	StartsOn  time.Time `gorm:"type:date" json:"starts_on"`
-	EndsOn    time.Time `gorm:"type:date" json:"ends_on"`
-	CreatedBy uint      `json:"created_by"`
-	CreatedAt time.Time `json:"created_at"`
+	CompetitionFormat string    `gorm:"not null;default:league" json:"competition_format"`
+	ID                uint      `gorm:"primaryKey" json:"id"`
+	UUID              uuid.UUID `gorm:"type:uuid;default:gen_random_uuid()" json:"uuid"`
+	LeagueID          uint      `json:"league_id"`
+	Name              string    `json:"name"`
+	StartsOn          time.Time `gorm:"type:date" json:"starts_on"`
+	EndsOn            time.Time `gorm:"type:date" json:"ends_on"`
+	CreatedBy         uint      `json:"created_by"`
+	CreatedAt         time.Time `json:"created_at"`
 }
 
 type AgeCategory struct {

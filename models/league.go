@@ -11,13 +11,14 @@ type League struct {
 	// model here uses. uuid_generate_v4() comes from the uuid-ossp extension,
 	// which is not enabled by default, so a default of that form makes every
 	// league insert fail with "function uuid_generate_v4() does not exist".
-	UUID            uuid.UUID `gorm:"type:uuid;not null;default:gen_random_uuid();uniqueIndex" json:"uuid"`
-	Name            string    `gorm:"not null" json:"name"`
-	Country         string    `json:"country"`
-	CountryCode     *string   `json:"country_code"`
-	Description     string    `json:"description"`
-	CompetitionType string    `gorm:"not null;default:'club'" json:"competition_type"`
-	SignupEnabled   bool      `gorm:"not null;default:false" json:"signup_enabled"`
+	UUID              uuid.UUID `gorm:"type:uuid;not null;default:gen_random_uuid();uniqueIndex" json:"uuid"`
+	Name              string    `gorm:"not null" json:"name"`
+	Country           string    `json:"country"`
+	CountryCode       *string   `json:"country_code"`
+	Description       string    `json:"description"`
+	CompetitionFormat string    `gorm:"not null;default:league" json:"competition_format"`
+	CompetitionType   string    `gorm:"not null;default:'club'" json:"competition_type"`
+	SignupEnabled     bool      `gorm:"not null;default:false" json:"signup_enabled"`
 
 	// Many-to-many relationship with Club
 	Clubs []Club `gorm:"many2many:club_leagues;" json:"clubs"`

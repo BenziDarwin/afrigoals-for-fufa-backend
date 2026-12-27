@@ -193,15 +193,16 @@ func RegistrationTeams(c *fiber.Ctx) error {
 
 func AdminCompetitionCatalog(c *fiber.Ctx) error {
 	items := []struct {
-		ID              uint    `json:"id"`
-		Name            string  `json:"name"`
-		Country         string  `json:"country"`
-		CountryCode     *string `json:"country_code"`
-		CompetitionType string  `json:"competition_type"`
-		SignupEnabled   bool    `json:"signup_enabled"`
-		Description     string  `json:"description"`
+		ID                uint    `json:"id"`
+		Name              string  `json:"name"`
+		Country           string  `json:"country"`
+		CountryCode       *string `json:"country_code"`
+		CompetitionFormat string  `json:"competition_format"`
+		CompetitionType   string  `json:"competition_type"`
+		SignupEnabled     bool    `json:"signup_enabled"`
+		Description       string  `json:"description"`
 	}{}
-	if err := database.DB.Model(&models.League{}).Select("id,name,country,country_code,competition_type,signup_enabled,description").Order("name,id").Limit(500).Find(&items).Error; err != nil {
+	if err := database.DB.Model(&models.League{}).Select("id,name,country,country_code,competition_type,competition_format,signup_enabled,description").Order("name,id").Limit(500).Find(&items).Error; err != nil {
 		return academyWriteError(err)
 	}
 	return c.JSON(fiber.Map{"competitions": items})
@@ -216,14 +217,21 @@ func SaveCompetitionCatalog(c *fiber.Ctx) error {
 		return fiber.ErrForbidden
 	}
 	var req struct {
-		Name            string `json:"name"`
-		CountryCode     string `json:"country_code"`
-		CompetitionType string `json:"competition_type"`
-		SignupEnabled   bool   `json:"signup_enabled"`
-		Description     string `json:"description"`
+		Name              string `json:"name"`
+		CountryCode       string `json:"country_code"`
+		CompetitionFormat string `json:"competition_format"`
+		CompetitionType   string `json:"competition_type"`
+		SignupEnabled     bool   `json:"signup_enabled"`
+		Description       string `json:"description"`
 	}
 	if c.BodyParser(&req) != nil || !academyName(req.Name) || !competitionType(req.CompetitionType) || len(req.Description) > 2000 {
 		return fiber.NewError(400, "Name, directory country and competition category are required")
+	}
+	if req.CompetitionFormat == "" {
+		req.CompetitionFormat = "league"
+	}
+	if req.CompetitionFormat != "league" && req.CompetitionFormat != "knockout" && req.CompetitionFormat != "groups_knockout" {
+		return fiber.NewError(400, "Select league, knockout or groups followed by knockout")
 	}
 	var country models.Country
 	if database.DB.First(&country, "code=?", req.CountryCode).Error != nil {
@@ -245,6 +253,7 @@ func SaveCompetitionCatalog(c *fiber.Ctx) error {
 		league.CountryCode = &country.Code
 		league.Description = req.Description
 		league.CompetitionType = req.CompetitionType
+		league.CompetitionFormat = req.CompetitionFormat
 		league.SignupEnabled = req.SignupEnabled
 		if err := tx.Save(&league).Error; err != nil {
 			return err

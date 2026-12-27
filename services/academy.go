@@ -252,9 +252,10 @@ func CreateCompetitionSeason(c *fiber.Ctx) error {
 		return fiber.ErrForbidden
 	}
 	var req struct {
-		Name     string `json:"name"`
-		StartsOn string `json:"starts_on"`
-		EndsOn   string `json:"ends_on"`
+		CompetitionFormat string `json:"competition_format"`
+		Name              string `json:"name"`
+		StartsOn          string `json:"starts_on"`
+		EndsOn            string `json:"ends_on"`
 	}
 	if c.BodyParser(&req) != nil || !academyName(req.Name) {
 		return fiber.NewError(400, "Provide a season name of at most 160 characters")
@@ -267,7 +268,17 @@ func CreateCompetitionSeason(c *fiber.Ctx) error {
 	if err != nil || end.Before(start) {
 		return fiber.NewError(400, "Season end must be on or after its start")
 	}
-	item := models.CompetitionSeason{LeagueID: leagueID, Name: strings.TrimSpace(req.Name), StartsOn: start, EndsOn: end, CreatedBy: user.ID}
+	var league models.League
+	if err := database.DB.First(&league, leagueID).Error; err != nil {
+		return academyWriteError(err)
+	}
+	if req.CompetitionFormat == "" {
+		req.CompetitionFormat = league.CompetitionFormat
+	}
+	if !validCompetitionFormat(req.CompetitionFormat) {
+		return fiber.NewError(400, "Invalid competition format")
+	}
+	item := models.CompetitionSeason{CompetitionFormat: req.CompetitionFormat, LeagueID: leagueID, Name: strings.TrimSpace(req.Name), StartsOn: start, EndsOn: end, CreatedBy: user.ID}
 	if err := database.DB.Create(&item).Error; err != nil {
 		return academyWriteError(err)
 	}

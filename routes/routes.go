@@ -22,7 +22,7 @@ func SetupRoutes(app *fiber.App) {
 	// ========================================
 	app.Use(logger.New())
 
-	// ✅ IMPORTANT: Do NOT compress upload endpoints (chunked PUT/POST)
+	// Ã¢Å“â€¦ IMPORTANT: Do NOT compress upload endpoints (chunked PUT/POST)
 	app.Use(compress.New(compress.Config{
 		Next: func(c *fiber.Ctx) bool {
 			p := c.Path()
@@ -44,6 +44,8 @@ func SetupRoutes(app *fiber.App) {
 	// ========================================
 
 	api.Get("/countries", services.ListCountries)
+	api.Get("/public/competitions/:league_id/seasons", services.PublicCompetitionSeasons)
+	api.Get("/public/seasons/:season_id", services.PublicCompetitionSeason)
 	api.Get("/public/catalog", services.PublicFootballCatalog)
 	api.Get("/public/matches", services.PublicFixtures)
 	api.Get("/public/matches/:id", services.PublicFixture)
@@ -64,7 +66,7 @@ func SetupRoutes(app *fiber.App) {
 	// PROTECTED ROUTES (Authentication Required)
 	// ========================================
 
-	// ✅ IMPORTANT: Never apply cache middleware to the whole protected API group.
+	// Ã¢Å“â€¦ IMPORTANT: Never apply cache middleware to the whole protected API group.
 	// It can break PUT/POST uploads (especially chunked binary).
 	// Instead, apply cache only to safe GET endpoints/groups.
 
@@ -105,7 +107,7 @@ func SetupRoutes(app *fiber.App) {
 		moderatorUsers := users.Group("")
 		moderatorUsers.Use(middleware.LeagueAdminOrAbove())
 		{
-			// ✅ safe GET caching
+			// Ã¢Å“â€¦ safe GET caching
 			moderatorUsers.Get("", getCache, services.ListUsers)
 			moderatorUsers.Get("/role/:role", getCache, services.GetUsersByRole)
 			moderatorUsers.Get("/league/:league_id", getCache, services.GetUsersByLeague)
@@ -462,6 +464,7 @@ func SetupRoutes(app *fiber.App) {
 			// Existing chunked upload endpoints
 			analystMatchesWrite.Put("/score", services.UpdateAnalystMatchScore)
 			analystMatchesWrite.Post("/substitutions", services.CreateMatchSubstitution)
+			analystMatchesWrite.Put("/captain", services.SetMatchCaptain)
 			analystMatchesWrite.Post("/videos/direct-upload/init", services.InitR2MatchVideoUpload)
 			analystMatchesWrite.Post("/videos/direct-upload/complete", services.CompleteR2MatchVideoUpload)
 			analystMatchesWrite.Post("/videos/upload", services.UploadMatchVideo)

@@ -64,17 +64,21 @@ func PublicFixture(c *fiber.Ctx) error {
 }
 
 type publicLineupPlayer struct {
-	Assists      int     `json:"assists"`
-	OwnGoals     int     `json:"own_goals"`
-	PlayerID     uint    `json:"player_id"`
-	X            float64 `json:"x"`
-	Y            float64 `json:"y"`
-	Goals        int     `json:"goals"`
-	YellowCards  int     `json:"yellow_cards"`
-	RedCards     int     `json:"red_cards"`
-	Name         string  `json:"name"`
-	JerseyNumber int     `json:"jersey_number"`
-	Position     string  `json:"position"`
+	Captain         bool    `json:"captain"`
+	PenaltiesSaved  int     `json:"penalties_saved"`
+	PenaltiesMissed int     `json:"penalties_missed"`
+	Injuries        int     `json:"injuries"`
+	Assists         int     `json:"assists"`
+	OwnGoals        int     `json:"own_goals"`
+	PlayerID        uint    `json:"player_id"`
+	X               float64 `json:"x"`
+	Y               float64 `json:"y"`
+	Goals           int     `json:"goals"`
+	YellowCards     int     `json:"yellow_cards"`
+	RedCards        int     `json:"red_cards"`
+	Name            string  `json:"name"`
+	JerseyNumber    int     `json:"jersey_number"`
+	Position        string  `json:"position"`
 }
 
 type publicMatchLineup struct {
@@ -216,7 +220,7 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 		}
 		for _, player := range formation.Lineup {
 			lineup.Starting = append(lineup.Starting, publicLineupPlayer{
-				PlayerID: player.PlayerID, X: player.X, Y: player.Y, Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
+				Captain: formation.CaptainPlayerID != nil && *formation.CaptainPlayerID == player.PlayerID, PlayerID: player.PlayerID, X: player.X, Y: player.Y, Name: player.Name, JerseyNumber: player.JerseyNumber, Position: player.Position,
 			})
 		}
 		for _, player := range formation.Substitutes {
@@ -232,7 +236,7 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 		return academyWriteError(err)
 	}
 	matchEvents := []models.AnalysisEvent{}
-	if err := database.DB.Select("id,type,team_id,player_id,secondary_player_id,timestamp_seconds,match_clock_seconds,period,video_id").Where("match_id=? AND type IN ?", id, []string{"substitution", "goal", "assist", "own_goal", "yellow_card", "red_card"}).Order("timestamp_seconds,id").Find(&matchEvents).Error; err != nil {
+	if err := database.DB.Select("id,type,outcome,team_id,player_id,secondary_player_id,timestamp_seconds,match_clock_seconds,period,video_id").Where("match_id=? AND type IN ?", id, []string{"substitution", "goal", "assist", "own_goal", "yellow_card", "red_card", "penalty_saved", "penalty_missed", "penalty", "injury"}).Order("timestamp_seconds,id").Find(&matchEvents).Error; err != nil {
 		return academyWriteError(err)
 	}
 	for i := range lineups {
@@ -240,6 +244,13 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 			for j := range players {
 				assists := map[string]bool{}
 				for _, e := range matchEvents {
+					if e.Type == "penalty_saved" && e.SecondaryPlayerID != nil && *e.SecondaryPlayerID == players[j].PlayerID {
+						players[j].PenaltiesMissed++
+					}
+					if e.Type == "penalty" && e.Outcome != nil && *e.Outcome == "saved" && e.SecondaryPlayerID != nil && *e.SecondaryPlayerID == players[j].PlayerID {
+						players[j].PenaltiesSaved++
+					}
+
 					if e.TeamID == nil || *e.TeamID == lineups[i].ClubID {
 						if (e.Type == "goal" && e.SecondaryPlayerID != nil && *e.SecondaryPlayerID == players[j].PlayerID) || (e.Type == "assist" && e.PlayerID != nil && *e.PlayerID == players[j].PlayerID) {
 							video := uint(0)
@@ -253,6 +264,16 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 						continue
 					}
 					switch e.Type {
+					case "penalty_saved":
+						players[j].PenaltiesSaved++
+					case "penalty_missed":
+						players[j].PenaltiesMissed++
+					case "penalty":
+						if e.Outcome != nil && (*e.Outcome == "saved" || *e.Outcome == "missed") {
+							players[j].PenaltiesMissed++
+						}
+					case "injury":
+						players[j].Injuries++
 					case "goal":
 						players[j].Goals++
 					case "assist": // Counted with linked goal assists above.
@@ -272,7 +293,13 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 	}
 	substitutions := substitutionViews(roster, matchEvents)
 	standings := []publicStanding{}
+	var competitionFormat string
 	if match.CompetitionID != nil {
+		if err := database.DB.Model(&models.League{}).Select("competition_format").Where("id=?", *match.CompetitionID).Scan(&competitionFormat).Error; err != nil {
+			return academyWriteError(err)
+		}
+	}
+	if match.CompetitionID != nil && competitionFormat == "league" {
 		teams := []publicStandingTeam{}
 		if err := database.DB.Table("clubs").
 			Select("id, name").
@@ -284,7 +311,7 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 		results := []publicStandingResult{}
 		if err := database.DB.Table("matches").
 			Select("home_club_id AS home_id, away_club_id AS away_id, score_home AS home_score, score_away AS away_score").
-			Where("league_id = ? AND deleted_at IS NULL AND score_home IS NOT NULL AND score_away IS NOT NULL", *match.CompetitionID).
+			Where("league_id = ? AND deleted_at IS NULL AND score_home IS NOT NULL AND score_away IS NOT NULL AND id NOT IN (SELECT match_id FROM competition_fixture_slots WHERE stage='knockout')", *match.CompetitionID).
 			Find(&results).Error; err != nil {
 			return academyWriteError(err)
 		}
