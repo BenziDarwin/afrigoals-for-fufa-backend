@@ -3,6 +3,7 @@ package services
 import (
 	"afrigoals.com/database"
 	"afrigoals.com/models"
+	"fmt"
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 	"sort"
@@ -63,6 +64,8 @@ func PublicFixture(c *fiber.Ctx) error {
 }
 
 type publicLineupPlayer struct {
+	Assists      int     `json:"assists"`
+	OwnGoals     int     `json:"own_goals"`
 	PlayerID     uint    `json:"player_id"`
 	X            float64 `json:"x"`
 	Y            float64 `json:"y"`
@@ -229,25 +232,39 @@ func PublicMatchInsights(c *fiber.Ctx) error {
 		return academyWriteError(err)
 	}
 	matchEvents := []models.AnalysisEvent{}
-	if err := database.DB.Select("id,type,team_id,player_id,secondary_player_id,timestamp_seconds,match_clock_seconds,period,video_id").Where("match_id=? AND type IN ?", id, []string{"substitution", "goal", "yellow_card", "red_card"}).Order("timestamp_seconds,id").Find(&matchEvents).Error; err != nil {
+	if err := database.DB.Select("id,type,team_id,player_id,secondary_player_id,timestamp_seconds,match_clock_seconds,period,video_id").Where("match_id=? AND type IN ?", id, []string{"substitution", "goal", "assist", "own_goal", "yellow_card", "red_card"}).Order("timestamp_seconds,id").Find(&matchEvents).Error; err != nil {
 		return academyWriteError(err)
 	}
 	for i := range lineups {
 		applyBadges := func(players []publicLineupPlayer) {
 			for j := range players {
+				assists := map[string]bool{}
 				for _, e := range matchEvents {
+					if e.TeamID == nil || *e.TeamID == lineups[i].ClubID {
+						if (e.Type == "goal" && e.SecondaryPlayerID != nil && *e.SecondaryPlayerID == players[j].PlayerID) || (e.Type == "assist" && e.PlayerID != nil && *e.PlayerID == players[j].PlayerID) {
+							video := uint(0)
+							if e.VideoID != nil {
+								video = *e.VideoID
+							}
+							assists[fmt.Sprintf("%d:%.3f", video, e.TimestampSeconds)] = true
+						}
+					}
 					if e.PlayerID == nil || *e.PlayerID != players[j].PlayerID || e.TeamID != nil && *e.TeamID != lineups[i].ClubID {
 						continue
 					}
 					switch e.Type {
 					case "goal":
 						players[j].Goals++
+					case "assist": // Counted with linked goal assists above.
+					case "own_goal":
+						players[j].OwnGoals++
 					case "yellow_card":
 						players[j].YellowCards++
 					case "red_card":
 						players[j].RedCards++
 					}
 				}
+				players[j].Assists = len(assists)
 			}
 		}
 		applyBadges(lineups[i].Starting)
