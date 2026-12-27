@@ -46,3 +46,12 @@ type MatchReportReview struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
+
+func (MatchReportReview) TableName() string { return "match_report_reviews" }
+
+func (r *MatchReportReview) BeforeCreate(tx *gorm.DB) error {
+	if r.UUID == uuid.Nil {
+		r.UUID = uuid.New()
+	}
+	return nil
+}

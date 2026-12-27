@@ -242,6 +242,9 @@ func CreateAnalysisEvent(c *fiber.Ctx) error {
 		}
 	}
 
+	if req.Type == "substitution" {
+		return fiber.NewError(409, "Use the substitution control to record players coming on and off")
+	}
 	// Set default player name if not provided
 	playerName := "Team Event"
 	if req.PlayerName != nil && *req.PlayerName != "" {
@@ -311,6 +314,9 @@ func UpdateAnalysisEvent(c *fiber.Ctx) error {
 		})
 	}
 
+	if event.Type == "substitution" {
+		return fiber.NewError(409, "Use the substitution control: remove the incorrect change and record it again")
+	}
 	if event.StructuredVersion == 1 || structuredEventRequested(c) {
 		return SaveStructuredAnalysisEvent(c)
 	}
@@ -471,7 +477,12 @@ func DeleteAnalysisEvent(c *fiber.Ctx) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Preload("Participants").Where("match_id=? AND id=?", matchID, id).First(&event).Error; err != nil {
 			return err
 		}
-		if event.StructuredVersion == 1 {
+		if event.Type == "substitution" {
+			if err := validateSubstitutionRemoval(tx, match, id); err != nil {
+				return err
+			}
+		}
+		if event.StructuredVersion == 1 || event.Type == "substitution" {
 			before := event
 			event.Revision++
 			if err := appendEventRevision(tx, event, &before, actor.ID, "DELETE", ""); err != nil {
@@ -490,7 +501,7 @@ func DeleteAnalysisEvent(c *fiber.Ctx) error {
 		return captureWriteError(err)
 	}
 	warning := ""
-	if event.StructuredVersion == 0 {
+	if event.StructuredVersion == 0 && event.Type != "substitution" {
 		if err := deleteAnalysisEventManifestFromR2(context.Background(), matchID, id); err != nil {
 			warning = err.Error()
 		}

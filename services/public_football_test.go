@@ -49,7 +49,7 @@ func TestPublicFootballPublicationIsolation(t *testing.T) {
 	insights := request("/matches/1/insights", 200)
 	if !strings.Contains(insights, `"club_name":"Synthetic legacy home"`) ||
 		!strings.Contains(insights, `"name":"Synthetic legacy player"`) ||
-		strings.Contains(insights, `"player_id"`) ||
+		strings.Contains(insights, `"date_of_birth"`) ||
 		strings.Contains(insights, `"unavailable"`) {
 		t.Fatal("Invalid public match insights projection", insights)
 	}

@@ -26,10 +26,11 @@ type AnalysisEvent struct {
 	VideoID *uint `gorm:"index" json:"video_id,omitempty"`
 
 	// Event details
-	Type             string  `gorm:"size:50;not null;index" json:"type"` // e.g., "goal", "shot", "cross", "foul"
-	TimestampSeconds float64 `gorm:"not null" json:"timestamp_seconds"`  // When event occurred in video
-	EventTypeID      *uint   `gorm:"index" json:"event_type_id,omitempty"`
-	TeamID           *uint   `gorm:"index" json:"team_id,omitempty"`
+	Type              string  `gorm:"size:50;not null;index" json:"type"` // e.g., "goal", "shot", "cross", "foul"
+	MatchClockSeconds *int    `json:"match_clock_seconds,omitempty"`
+	TimestampSeconds  float64 `gorm:"not null" json:"timestamp_seconds"` // When event occurred in video
+	EventTypeID       *uint   `gorm:"index" json:"event_type_id,omitempty"`
+	TeamID            *uint   `gorm:"index" json:"team_id,omitempty"`
 
 	// Player association (optional - some events are team-level)
 	PlayerID          *uint   `gorm:"index" json:"player_id,omitempty"`

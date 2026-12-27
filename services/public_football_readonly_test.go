@@ -42,6 +42,7 @@ func TestPublicFootballReadOnlyStoredData(t *testing.T) {
 	app.Get("/matches", PublicFixtures)
 	app.Get("/matches/:id", PublicFixture)
 	app.Get("/catalog", PublicFootballCatalog)
+	app.Get("/matches/:id/insights", PublicMatchInsights)
 	read := func(path string, target any) {
 		t.Helper()
 		resp, err := app.Test(httptest.NewRequest("GET", path, nil), 30000)
@@ -79,5 +80,14 @@ func TestPublicFootballReadOnlyStoredData(t *testing.T) {
 			t.Fatal("Detail and list event counts disagree")
 		}
 		t.Logf("Latest match: %d events, %d zone-tagged, %d unassigned", detail.Statistics.Total, detail.Statistics.ZoneTagged, detail.Statistics.Unassigned)
+		var insights struct {
+			Lineups       []publicMatchLineup `json:"lineups"`
+			Substitutions []substitutionView  `json:"substitutions"`
+		}
+		read("/matches/"+fmt.Sprint(list.Matches[0].ID)+"/insights", &insights)
+		if len(insights.Lineups) != 2 || len(insights.Lineups[0].Starting) != 11 {
+			t.Fatal("Match lineups were not returned")
+		}
+		t.Logf("Verified %d actual lineups, %d/%d starters, %d/%d substitutes", len(insights.Lineups), len(insights.Lineups[0].Starting), len(insights.Lineups[1].Starting), len(insights.Lineups[0].Substitutes), len(insights.Lineups[1].Substitutes))
 	}
 }
