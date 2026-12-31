@@ -6,6 +6,7 @@ import (
 )
 
 type Club struct {
+	Discipline     string   `gorm:"not null;default:football" json:"discipline"`
 	gorm.Model              // Provides ID (uint), CreatedAt, UpdatedAt, DeletedAt
 	UUID           string   `gorm:"type:uuid;uniqueIndex" json:"uuid"`
 	Name           string   `gorm:"not null" json:"name"`

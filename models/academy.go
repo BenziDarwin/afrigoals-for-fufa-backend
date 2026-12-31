@@ -1,6 +1,7 @@
 package models
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,6 +31,13 @@ type Organisation struct {
 }
 
 type CompetitionSeason struct {
+	PointsForWin     int             `gorm:"not null;default:3" json:"points_for_win"`
+	PointsForDraw    int             `gorm:"not null;default:1" json:"points_for_draw"`
+	PointsForLoss    int             `gorm:"not null;default:0" json:"points_for_loss"`
+	BonusWinMargin   int             `gorm:"not null;default:0" json:"bonus_win_margin"`
+	BonusWinPoints   int             `gorm:"not null;default:0" json:"bonus_win_points"`
+	HistoricalImport json.RawMessage `gorm:"type:jsonb;not null;default:'{}'" json:"historical_import"`
+
 	CompetitionFormat string    `gorm:"not null;default:league" json:"competition_format"`
 	ID                uint      `gorm:"primaryKey" json:"id"`
 	UUID              uuid.UUID `gorm:"type:uuid;default:gen_random_uuid()" json:"uuid"`

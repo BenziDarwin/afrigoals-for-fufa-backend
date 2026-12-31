@@ -22,6 +22,7 @@ type registrationRequest struct {
 	LeagueID        *uint           `json:"league_id"`
 	ClubID          *uint           `json:"club_id"`
 	OrganisationID  *uint           `json:"organisation_id"`
+	Discipline      string          `json:"discipline"`
 	CompetitionType string          `json:"competition_type"`
 }
 
@@ -30,7 +31,7 @@ func competitionType(value string) bool {
 }
 
 func registrationTeamQuery(tx *gorm.DB, league models.League) *gorm.DB {
-	query := tx.Table("clubs c").Where("c.deleted_at IS NULL AND NOT c.is_external")
+	query := tx.Table("clubs c").Where("c.deleted_at IS NULL AND NOT c.is_external AND c.discipline=?", league.Discipline)
 	if league.CompetitionType == "international" {
 		return query.Where("c.team_type='national'")
 	}
@@ -109,6 +110,9 @@ func validateRegistrationScope(tx *gorm.DB, req registrationRequest) error {
 		}
 		return err
 	}
+	if req.Discipline != "" && (!models.ValidDiscipline(req.Discipline) || req.Discipline != league.Discipline) {
+		return fiber.NewError(400, "Selected competition does not match the playing discipline")
+	}
 	switch req.Role {
 	case models.LeagueAdmin, models.DataAnalyst:
 		if req.ClubID != nil || req.OrganisationID != nil {
@@ -144,21 +148,30 @@ func validateRegistrationScope(tx *gorm.DB, req registrationRequest) error {
 
 func RegistrationCatalog(c *fiber.Ctx) error {
 	type competition struct {
-		ID              uint    `json:"id"`
-		Name            string  `json:"name"`
-		Country         string  `json:"country"`
-		CountryCode     *string `json:"country_code"`
-		CompetitionType string  `json:"competition_type"`
+		GameSettings      models.GameSettings `gorm:"serializer:json" json:"game_settings"`
+		CompetitionFormat string              `json:"competition_format"`
+		Discipline        string              `json:"discipline"`
+		ID                uint                `json:"id"`
+		Name              string              `json:"name"`
+		Country           string              `json:"country"`
+		CountryCode       *string             `json:"country_code"`
+		CompetitionType   string              `json:"competition_type"`
 	}
 	items := []competition{}
 	query := database.DB.Model(&models.League{}).Where("signup_enabled=true")
+	if discipline := c.Query("discipline"); discipline != "" {
+		if !models.ValidDiscipline(discipline) {
+			return fiber.ErrBadRequest
+		}
+		query = query.Where("discipline=?", discipline)
+	}
 	if category := c.Query("competition_type"); category != "" {
 		if !competitionType(category) {
 			return fiber.ErrBadRequest
 		}
 		query = query.Where("competition_type=?", category)
 	}
-	if err := query.Select("id,name,country,country_code,competition_type").Order("name,id").Limit(500).Find(&items).Error; err != nil {
+	if err := query.Select("id,name,country,country_code,discipline,game_settings,competition_format,competition_type").Order("name,id").Limit(500).Find(&items).Error; err != nil {
 		return academyWriteError(err)
 	}
 	return c.JSON(fiber.Map{"competitions": items})
@@ -193,16 +206,18 @@ func RegistrationTeams(c *fiber.Ctx) error {
 
 func AdminCompetitionCatalog(c *fiber.Ctx) error {
 	items := []struct {
-		ID                uint    `json:"id"`
-		Name              string  `json:"name"`
-		Country           string  `json:"country"`
-		CountryCode       *string `json:"country_code"`
-		CompetitionFormat string  `json:"competition_format"`
-		CompetitionType   string  `json:"competition_type"`
-		SignupEnabled     bool    `json:"signup_enabled"`
-		Description       string  `json:"description"`
+		ID                uint                `json:"id"`
+		Name              string              `json:"name"`
+		Country           string              `json:"country"`
+		CountryCode       *string             `json:"country_code"`
+		Discipline        string              `json:"discipline"`
+		GameSettings      models.GameSettings `gorm:"serializer:json" json:"game_settings"`
+		CompetitionFormat string              `json:"competition_format"`
+		CompetitionType   string              `json:"competition_type"`
+		SignupEnabled     bool                `json:"signup_enabled"`
+		Description       string              `json:"description"`
 	}{}
-	if err := database.DB.Model(&models.League{}).Select("id,name,country,country_code,competition_type,competition_format,signup_enabled,description").Order("name,id").Limit(500).Find(&items).Error; err != nil {
+	if err := database.DB.Model(&models.League{}).Select("id,name,country,country_code,discipline,game_settings,competition_type,competition_format,signup_enabled,description").Order("name,id").Limit(500).Find(&items).Error; err != nil {
 		return academyWriteError(err)
 	}
 	return c.JSON(fiber.Map{"competitions": items})
@@ -219,6 +234,7 @@ func SaveCompetitionCatalog(c *fiber.Ctx) error {
 	var req struct {
 		Name              string `json:"name"`
 		CountryCode       string `json:"country_code"`
+		Discipline        string `json:"discipline"`
 		CompetitionFormat string `json:"competition_format"`
 		CompetitionType   string `json:"competition_type"`
 		SignupEnabled     bool   `json:"signup_enabled"`
@@ -247,6 +263,18 @@ func SaveCompetitionCatalog(c *fiber.Ctx) error {
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&league, id).Error; err != nil {
 				return err
 			}
+		}
+		if league.ID == 0 {
+			if req.Discipline == "" {
+				req.Discipline = "football"
+			}
+			if !models.ValidDiscipline(req.Discipline) {
+				return fiber.NewError(400, "Select football or futsal")
+			}
+			league.Discipline = req.Discipline
+			league.GameSettings = models.DefaultGameSettings(req.Discipline)
+		} else if req.Discipline != "" && req.Discipline != league.Discipline {
+			return fiber.NewError(409, "Change discipline through competition settings before adding fixtures")
 		}
 		league.Name = strings.TrimSpace(req.Name)
 		league.Country = country.Name
@@ -280,7 +308,12 @@ func ListAccountAccessRequests(c *fiber.Ctx) error {
 		OrganisationName *string `json:"organisation_name"`
 	}{}
 	query := database.DB.Table("account_access_requests r").Select("r.*,u.full_name AS name,u.email,l.name AS competition_name,c.name AS team_name,o.name AS organisation_name").Joins("JOIN users u ON u.id=r.user_id AND u.deleted_at IS NULL").Joins("JOIN leagues l ON l.id=r.league_id").Joins("LEFT JOIN clubs c ON c.id=r.club_id").Joins("LEFT JOIN organisations o ON o.id=r.organisation_id")
-	if actor.Role != models.AfrigoalsAdmin {
+	if strings.Contains(c.Path(), "/league/access-requests") {
+		if actor.Role != models.LeagueAdmin || actor.LeagueID == nil {
+			return fiber.ErrForbidden
+		}
+		query = query.Where("r.league_id=? AND r.role IN ?", *actor.LeagueID, []models.UserRole{models.ClubManager, models.Coach, models.DataAnalyst})
+	} else if actor.Role != models.AfrigoalsAdmin {
 		query = query.Where("r.user_id=?", actor.ID)
 	}
 	if err := query.Order("r.created_at DESC,r.id DESC").Limit(200).Scan(&rows).Error; err != nil {
@@ -294,7 +327,7 @@ func ReviewAccountAccessRequest(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.ErrUnauthorized
 	}
-	if actor.Role != models.AfrigoalsAdmin {
+	if actor.Role != models.AfrigoalsAdmin && actor.Role != models.LeagueAdmin {
 		return fiber.ErrForbidden
 	}
 	id, err := academyID(c, "request_id")
@@ -312,6 +345,9 @@ func ReviewAccountAccessRequest(c *fiber.Ctx) error {
 		var request models.AccountAccessRequest
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&request, id).Error; err != nil {
 			return err
+		}
+		if actor.Role == models.LeagueAdmin && (actor.LeagueID == nil || request.LeagueID != *actor.LeagueID || (request.Role != models.ClubManager && request.Role != models.Coach && request.Role != models.DataAnalyst)) {
+			return fiber.ErrForbidden
 		}
 		if request.Status != "pending" {
 			return fiber.NewError(409, "This request has already been reviewed")
@@ -332,6 +368,9 @@ func ReviewAccountAccessRequest(c *fiber.Ctx) error {
 				return fiber.NewError(409, "The account role has changed. Review its existing access before approval")
 			}
 			grant := models.RoleGrant{UserID: user.ID, Role: request.Role, StartsAt: time.Now().UTC(), GrantedBy: actor.ID, Source: "administrator"}
+			if actor.Role == models.LeagueAdmin {
+				grant.Source = "league_manager"
+			}
 			switch request.Role {
 			case models.LeagueAdmin, models.DataAnalyst:
 				grant.LeagueID = &request.LeagueID

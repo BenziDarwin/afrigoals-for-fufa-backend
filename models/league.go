@@ -1,11 +1,14 @@
 package models
 
 import (
+	"fmt"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
 type League struct {
+	Discipline   string       `gorm:"not null;default:football" json:"discipline"`
+	GameSettings GameSettings `gorm:"serializer:json;type:jsonb" json:"game_settings"`
 	gorm.Model
 	// gen_random_uuid() is built into PostgreSQL 13+ and is what every other
 	// model here uses. uuid_generate_v4() comes from the uuid-ossp extension,
@@ -30,6 +33,16 @@ type League struct {
 // BeforeCreate fills the UUID in Go so that league creation does not depend on
 // a database default being present.
 func (l *League) BeforeCreate(tx *gorm.DB) error {
+	if l.Discipline == "" {
+		l.Discipline = "football"
+	}
+	if !ValidDiscipline(l.Discipline) {
+		return fmt.Errorf("invalid discipline")
+	}
+	l.GameSettings = l.GameSettings.Effective(l.Discipline)
+	if err := l.GameSettings.Validate(); err != nil {
+		return err
+	}
 	if l.UUID == uuid.Nil {
 		l.UUID = uuid.New()
 	}

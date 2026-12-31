@@ -49,11 +49,15 @@ func phaseInputs(events []models.AnalysisEvent) []football.PhaseEvent {
 
 // Caller holds the match row lock, serialising rebuilds with event corrections.
 func rebuildEventPhases(tx *gorm.DB, matchID uint) error {
+	var match models.Match
+	if err := tx.First(&match, matchID).Error; err != nil {
+		return err
+	}
 	var events []models.AnalysisEvent
 	if err := tx.Preload("Participants").Where("match_id=?", matchID).Find(&events).Error; err != nil {
 		return err
 	}
-	phases := football.GroupPhases(phaseInputs(events), football.DefaultDefinitions(), football.DefaultPhaseDefinitions())
+	phases := football.GroupPhases(phaseInputs(events), matchDefinitions(match), football.DefaultPhaseDefinitions())
 	var stored []struct {
 		StartEventID uint
 		FactsHash    string
@@ -210,6 +214,10 @@ func GetTeamBehaviour(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
+	var match models.Match
+	if err := database.DB.First(&match, matchID).Error; err != nil {
+		return academyWriteError(err)
+	}
 	var events []models.AnalysisEvent
 	query := behaviourTeamScope(c, database.DB.Where("match_id=?", matchID))
 	if raw := c.Query("period"); raw != "" {
@@ -252,7 +260,7 @@ func GetTeamBehaviour(c *fiber.Ctx) error {
 				continue
 			}
 		}
-		geometry, e := eventGeometry(event)
+		geometry, e := eventGeometry(event, matchDefinitions(match))
 		if e != nil {
 			continue
 		}
@@ -290,5 +298,5 @@ func GetTeamBehaviour(c *fiber.Ctx) error {
 		}
 	}
 	c.Set("Cache-Control", "no-store")
-	return c.JSON(fiber.Map{"data": fiber.Map{"events": facts, "metrics": metrics, "pass_network": network, "phases": football.GroupPhases(phaseInputs(events), football.DefaultDefinitions(), football.DefaultPhaseDefinitions()), "legacy_events_without_geometry": legacy, "definitions": football.DefaultDefinitions(), "basis": "observed_event_rules; durations cover tagged actions, not continuous possession"}})
+	return c.JSON(fiber.Map{"data": fiber.Map{"events": facts, "metrics": metrics, "pass_network": network, "phases": football.GroupPhases(phaseInputs(events), matchDefinitions(match), football.DefaultPhaseDefinitions()), "legacy_events_without_geometry": legacy, "definitions": matchDefinitions(match), "basis": "observed_event_rules; durations cover tagged actions, not continuous possession"}})
 }

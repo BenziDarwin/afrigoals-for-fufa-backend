@@ -2,6 +2,9 @@ package services
 
 import (
 	"afrigoals.com/models"
+	"github.com/gofiber/fiber/v2"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -39,5 +42,33 @@ func TestCompetitionSlotValidation(t *testing.T) {
 	m.ScoreHome = nil
 	if validateFixtureSlot(base, "knockout", m) == nil {
 		t.Fatal("cannot advance unfinished match")
+	}
+}
+
+func TestCompetitionSettingsOwnershipAndValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		own     uint
+		payload string
+		want    int
+	}{{"other league", 1, `{"competition_format":"knockout","competition_type":"academy"}`, 403}, {"invalid format", 6, `{"competition_format":"invalid"}`, 400}, {"invalid category", 6, `{"competition_format":"league","competition_type":"invalid"}`, 400}} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := fiber.New()
+			app.Use(func(c *fiber.Ctx) error {
+				c.Locals("user", models.User{Role: models.LeagueAdmin, LeagueID: &tc.own})
+				return c.Next()
+			})
+			app.Put("/leagues/:league_id/settings", SetCompetitionFormat)
+			req := httptest.NewRequest("PUT", "/leagues/6/settings", strings.NewReader(tc.payload))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != tc.want {
+				t.Fatalf("got %d want %d", resp.StatusCode, tc.want)
+			}
+		})
 	}
 }

@@ -46,10 +46,10 @@ func GetClubByID(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"club": fiber.Map{
-			"id":           club.ID,
-			"uuid":         club.UUID,
-			"name":         club.Name,
-			"team_type":    club.TeamType,
+			"id":         club.ID,
+			"uuid":       club.UUID,
+			"name":       club.Name,
+			"discipline": club.Discipline, "team_type": club.TeamType,
 			"is_external":  club.IsExternal,
 			"country_code": club.CountryCode,
 			"country":      club.Country,
@@ -86,10 +86,10 @@ func GetClubByUUID(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{
 		"club": fiber.Map{
-			"id":           club.ID,
-			"uuid":         club.UUID,
-			"name":         club.Name,
-			"team_type":    club.TeamType,
+			"id":         club.ID,
+			"uuid":       club.UUID,
+			"name":       club.Name,
+			"discipline": club.Discipline, "team_type": club.TeamType,
 			"is_external":  club.IsExternal,
 			"country_code": club.CountryCode,
 			"country":      club.Country,
@@ -157,10 +157,10 @@ func ListClubs(c *fiber.Ctx) error {
 			return fiber.NewError(500, "Could not load squad")
 		}
 		clubList[i] = fiber.Map{
-			"id":           club.ID,
-			"uuid":         club.UUID,
-			"name":         club.Name,
-			"team_type":    club.TeamType,
+			"id":         club.ID,
+			"uuid":       club.UUID,
+			"name":       club.Name,
+			"discipline": club.Discipline, "team_type": club.TeamType,
 			"is_external":  club.IsExternal,
 			"country_code": club.CountryCode,
 			"country":      club.Country,
@@ -188,10 +188,11 @@ func ListClubs(c *fiber.Ctx) error {
 // CreateClub creates a new club
 func CreateClub(c *fiber.Ctx) error {
 	var req struct {
-		Name      string `json:"name"`
-		TeamType  string `json:"team_type"`
-		Country   string `json:"country"`
-		LeagueIDs []uint `json:"league_ids"` // Array of league IDs
+		Discipline string `json:"discipline"`
+		Name       string `json:"name"`
+		TeamType   string `json:"team_type"`
+		Country    string `json:"country"`
+		LeagueIDs  []uint `json:"league_ids"` // Array of league IDs
 	}
 
 	if err := c.BodyParser(&req); err != nil {
@@ -200,6 +201,33 @@ func CreateClub(c *fiber.Ctx) error {
 		})
 	}
 
+	actor, err := middleware.GetUserFromContext(c)
+	if err != nil {
+		return fiber.ErrUnauthorized
+	}
+	if actor.Role != models.AfrigoalsAdmin && actor.Role != models.LeagueAdmin {
+		return fiber.ErrForbidden
+	}
+	if actor.Role == models.LeagueAdmin {
+		if actor.LeagueID == nil {
+			return fiber.ErrForbidden
+		}
+		if len(req.LeagueIDs) == 0 {
+			req.LeagueIDs = []uint{*actor.LeagueID}
+		}
+		for _, id := range req.LeagueIDs {
+			if id != *actor.LeagueID {
+				return fiber.ErrForbidden
+			}
+		}
+		if req.Discipline == "" {
+			var league models.League
+			if err := database.DB.First(&league, *actor.LeagueID).Error; err != nil {
+				return err
+			}
+			req.Discipline = league.Discipline
+		}
+	}
 	// Validate required fields
 	if req.Name == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -224,38 +252,47 @@ func CreateClub(c *fiber.Ctx) error {
 		})
 	}
 
+	if req.Discipline == "" {
+		req.Discipline = "football"
+	}
+	if !models.ValidDiscipline(req.Discipline) {
+		return fiber.NewError(400, "Select football or futsal")
+	}
+	if len(req.LeagueIDs) > 0 {
+		var count int64
+		if err := database.DB.Model(&models.League{}).Where("id IN ? AND discipline=?", req.LeagueIDs, req.Discipline).Count(&count).Error; err != nil {
+			return err
+		}
+		if int(count) != len(req.LeagueIDs) {
+			return fiber.NewError(400, "Choose competitions of the same playing discipline")
+		}
+	}
 	// Create club
 	club := models.Club{
-		Name:     req.Name,
+		Discipline: req.Discipline, Name: req.Name,
 		TeamType: req.TeamType, Country: strings.TrimSpace(req.Country),
 	}
 
-	if err := database.DB.Create(&club).Error; err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to create club",
-		})
-	}
-
-	// Associate with leagues if provided
-	if len(req.LeagueIDs) > 0 {
-		var leagues []models.League
-		if err := database.DB.Find(&leagues, req.LeagueIDs).Error; err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Failed to find leagues",
-			})
+	err = database.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&club).Error; err != nil {
+			return err
 		}
-
-		if len(leagues) != len(req.LeagueIDs) {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "One or more league IDs are invalid",
-			})
+		if len(req.LeagueIDs) > 0 {
+			var leagues []models.League
+			if err := tx.Find(&leagues, req.LeagueIDs).Error; err != nil {
+				return err
+			}
+			if len(leagues) != len(req.LeagueIDs) {
+				return fiber.ErrBadRequest
+			}
+			if err := tx.Model(&club).Association("Leagues").Append(&leagues); err != nil {
+				return err
+			}
 		}
-
-		if err := database.DB.Model(&club).Association("Leagues").Append(&leagues); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-				"error": "Failed to associate club with leagues",
-			})
-		}
+		return nil
+	})
+	if err != nil {
+		return academyWriteError(err)
 	}
 
 	// Load relationships for response
@@ -265,10 +302,10 @@ func CreateClub(c *fiber.Ctx) error {
 		"success": true,
 		"message": "Team created successfully",
 		"club": fiber.Map{
-			"id":           club.ID,
-			"uuid":         club.UUID,
-			"name":         club.Name,
-			"team_type":    club.TeamType,
+			"id":         club.ID,
+			"uuid":       club.UUID,
+			"name":       club.Name,
+			"discipline": club.Discipline, "team_type": club.TeamType,
 			"is_external":  club.IsExternal,
 			"country_code": club.CountryCode,
 			"country":      club.Country,
@@ -372,10 +409,10 @@ func UpdateClub(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"message": "Club updated successfully",
 		"club": fiber.Map{
-			"id":           club.ID,
-			"uuid":         club.UUID,
-			"name":         club.Name,
-			"team_type":    club.TeamType,
+			"id":         club.ID,
+			"uuid":       club.UUID,
+			"name":       club.Name,
+			"discipline": club.Discipline, "team_type": club.TeamType,
 			"is_external":  club.IsExternal,
 			"country_code": club.CountryCode,
 			"country":      club.Country,
@@ -433,10 +470,10 @@ func GetClubsByLeague(c *fiber.Ctx) error {
 	clubList := make([]fiber.Map, len(league.Clubs))
 	for i, club := range league.Clubs {
 		clubList[i] = fiber.Map{
-			"id":           club.ID,
-			"uuid":         club.UUID,
-			"name":         club.Name,
-			"team_type":    club.TeamType,
+			"id":         club.ID,
+			"uuid":       club.UUID,
+			"name":       club.Name,
+			"discipline": club.Discipline, "team_type": club.TeamType,
 			"is_external":  club.IsExternal,
 			"country_code": club.CountryCode,
 			"country":      club.Country,

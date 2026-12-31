@@ -40,6 +40,8 @@ func TestPublicFootballReadOnlyStoredData(t *testing.T) {
 	defer func() { database.DB = prior }()
 	app := fiber.New()
 	app.Get("/matches", PublicFixtures)
+	app.Get("/competitions/:league_id", PublicCompetitionOverview)
+	app.Get("/seasons/:season_id", PublicCompetitionSeason)
 	app.Get("/matches/:id", PublicFixture)
 	app.Get("/catalog", PublicFootballCatalog)
 	app.Get("/matches/:id/insights", PublicMatchInsights)
@@ -90,4 +92,108 @@ func TestPublicFootballReadOnlyStoredData(t *testing.T) {
 		}
 		t.Logf("Verified %d actual lineups, %d/%d starters, %d/%d substitutes", len(insights.Lineups), len(insights.Lineups[0].Starting), len(insights.Lineups[1].Starting), len(insights.Lineups[0].Substitutes), len(insights.Lineups[1].Substitutes))
 	}
+	var historicalSeasonID uint
+	if err := tx.Table("competition_seasons").Select("id").Where("historical_import->>'import_key'=?", "fufa-academies-2026-verified-v1").Limit(1).Scan(&historicalSeasonID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if historicalSeasonID != 0 {
+		var historical struct {
+			Tables   map[string][]publicStanding `json:"tables"`
+			Slots    []competitionFixtureSlot    `json:"slots"`
+			Fixtures []publicFixture             `json:"fixtures"`
+		}
+		read("/seasons/"+fmt.Sprint(historicalSeasonID), &historical)
+		if len(historical.Tables["Kampala"]) != 10 || len(historical.Tables["Buganda"]) != 10 || len(historical.Fixtures) != 26 {
+			t.Fatal("Historical season groups or fixture count disagree with verified manifest")
+		}
+		results := 0
+		finals := 0
+		for _, m := range historical.Fixtures {
+			if m.HomeScore != nil && m.AwayScore != nil {
+				results++
+			}
+		}
+		for _, slot := range historical.Slots {
+			if slot.Stage == "knockout" && slot.WinnerClubID != nil {
+				finals++
+			}
+		}
+		if results != 16 || finals != 1 {
+			t.Fatal("Historical results or final winner were not preserved")
+		}
+		t.Logf("Verified imported season %d: two groups of 10, 26 fixtures, 16 results, confirmed final winner", historicalSeasonID)
+		for _, m := range historical.Fixtures {
+			if m.SeasonID == nil || *m.SeasonID != historicalSeasonID || m.CompetitionFormat != "groups_knockout" {
+				t.Fatal("Fixture lost its season or effective competition format")
+			}
+		}
+		var overview struct {
+			Season struct {
+				ID uint `json:"id"`
+			} `json:"season"`
+			Fixtures []publicFixture `json:"fixtures"`
+		}
+		var leagueID uint
+		if err := tx.Table("competition_seasons").Select("league_id").Where("id=?", historicalSeasonID).Scan(&leagueID).Error; err != nil {
+			t.Fatal(err)
+		}
+		read("/competitions/"+fmt.Sprint(leagueID), &overview)
+		if overview.Season.ID != historicalSeasonID || len(overview.Fixtures) != 26 {
+			t.Fatal("Competition did not open its latest configured season")
+		}
+		var membership struct {
+			Clubs []struct {
+				ID        uint   `json:"id"`
+				Kind      string `json:"organisation_kind"`
+				LeagueIDs []uint `json:"league_ids"`
+			} `json:"clubs"`
+			Leagues []struct {
+				ID       uint   `json:"id"`
+				Format   string `json:"competition_format"`
+				LatestID *uint  `json:"latest_season_id"`
+			} `json:"leagues"`
+		}
+		read("/catalog", &membership)
+		academyTeams := 0
+		for _, club := range membership.Clubs {
+			for _, id := range club.LeagueIDs {
+				if id == leagueID {
+					academyTeams++
+					if club.Kind != "academy" {
+						t.Fatal("Academy team directory lost organisation category")
+					}
+				}
+			}
+		}
+		if academyTeams != 20 {
+			t.Fatalf("Expected 20 linked academy teams, got %d", academyTeams)
+		}
+		for _, league := range membership.Leagues {
+			if league.Format == "" {
+				t.Fatal("Competition has no format")
+			}
+			if league.ID == leagueID && (league.LatestID == nil || *league.LatestID != historicalSeasonID) {
+				t.Fatal("Catalog lost latest season")
+			}
+		}
+		var legacy struct {
+			Season struct {
+				ID     uint   `json:"id"`
+				Format string `json:"competition_format"`
+			} `json:"season"`
+			Fixtures []publicFixture `json:"fixtures"`
+		}
+		read("/competitions/1", &legacy)
+		if legacy.Season.ID != 0 || legacy.Season.Format != "league" {
+			t.Fatal("Legacy competition fallback should be an unassigned league season")
+		}
+		for _, m := range legacy.Fixtures {
+			if m.CompetitionID == nil || *m.CompetitionID != 1 {
+				t.Fatal("Competition fixture list mixed unrelated leagues")
+			}
+		}
+		t.Log("Verified competition routing, fixture season metadata, linked academy directory and legacy league fallback")
+
+	}
+
 }

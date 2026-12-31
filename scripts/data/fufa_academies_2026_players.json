@@ -1,0 +1,558 @@
+{
+  "import_key": "fufa-academies-2026-rosters-v1",
+  "competition": "FUFA Academies League",
+  "season": "2026 - Inaugural pilot",
+  "coverage_note": "Partial historical squads from public academy and FUFA reports. Only Rays of Grace has a sourced 20-player matchday squad. No confirmed starting XIs, shirt numbers, birthdates, nationality or player photos are supplied. Names/positions are not proof of federation identity or current registration. Conflicting spellings are recorded as aliases for review.",
+  "teams": [
+    "Kayda Soccer Academy",
+    "Maroons FC Soccer Academy",
+    "Proline Soccer Academy",
+    "Teletubbies Kids Soccer Academy",
+    "Pase A Pase Soccer Academy",
+    "KS Sparta 09 Soccer Academy",
+    "Isra Soccer Academy",
+    "Kampala Junior Team",
+    "Prosper Soccer Academy",
+    "Edgars Youth Programme",
+    "Rays of Grace Academy",
+    "Buddo Soccer Academy",
+    "Ebenezer Soccer Academy",
+    "Msingi Soccer Academy",
+    "Watoto Soccer Academy",
+    "Kyadondo Soccer Academy",
+    "El Cambio Academy",
+    "Vipers SC Soccer Academy",
+    "Twinbrook Soccer Academy",
+    "St. Mary's Kitende Soccer Academy"
+  ],
+  "players": [
+    {
+      "team": "Rays of Grace Academy",
+      "name": "David Dean Ssegirinya",
+      "position": "Goalkeeper",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Paul Mayanja",
+      "position": "Goalkeeper",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Timothy Owori",
+      "position": "Goalkeeper",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Stuart Musasiszi",
+      "position": "Defender",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Sulaiman Matovu",
+      "position": "Defender",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Jovan Kyeyune",
+      "position": "Defender",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Sumaku Mutawakali",
+      "position": "Defender",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "AbdulRahman Wandera",
+      "position": "Defender",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Denis Jose Nyombi",
+      "position": "Midfielder",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Yowasi Maganda",
+      "position": "Midfielder",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Amos Molu",
+      "position": "Midfielder",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Ivan Kiganda",
+      "position": "Midfielder",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": [
+        "Kiganda Ivan"
+      ]
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Hamis Nalapa",
+      "position": "Midfielder",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Rahim Mayanja",
+      "position": "Midfielder",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Stephen Sseruwagi Baala",
+      "position": "Forward",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Shafic Were",
+      "position": "Forward",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Atim Muwanguzi",
+      "position": "Forward",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Joel Ssenteza",
+      "position": "Forward",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Sulaiman Kaweesi",
+      "position": "Forward",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Rays of Grace Academy",
+      "name": "Elvis Okumu",
+      "position": "Forward",
+      "sources": [
+        "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Maganda Swalleh",
+      "position": "Goalkeeper",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/",
+        "https://fufa.co.ug/fufa-academies-league-st-marys-kitende-sa-crowned-inaugural-winners/"
+      ],
+      "aliases": [
+        "Mganda Swaleh",
+        "Swaleh Maganda",
+        "Swaleh Mganda"
+      ]
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Muhimbo Patson",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Ogwang Victor Bonny",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Muwonge Mathias",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "El Cambio Academy",
+      "name": "Kimuli Sudaisi",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "El Cambio Academy",
+      "name": "Baluku Frank",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "El Cambio Academy",
+      "name": "Wafula Ian",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "El Cambio Academy",
+      "name": "Kasumba Angello",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/",
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": [
+        "Samumba Angello",
+        "Angello Samumba"
+      ]
+    },
+    {
+      "team": "El Cambio Academy",
+      "name": "Kwikiriza Jefferson",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Isra Soccer Academy",
+      "name": "Zizinga Najib",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Msingi Soccer Academy",
+      "name": "Muwanguzi Jonah",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Proline Soccer Academy",
+      "name": "Bakiika Ethan Tendo Ssaazi",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Uthuman Ali",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": [
+        "Uthman Ali"
+      ]
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Niwagaba Danny",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Agenor Crispus",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Ssenfuka Richard",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Prosper Soccer Academy",
+      "name": "Kamuhabwa Perez",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Proline Soccer Academy",
+      "name": "Ssekayiba Arshad",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "KS Sparta 09 Soccer Academy",
+      "name": "Wafuba Alex",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Edgars Youth Programme",
+      "name": "Kidega Vincent",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Edgars Youth Programme",
+      "name": "Kiyimba Ramadhan",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Twinbrook Soccer Academy",
+      "name": "Mulindwa Andrew",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Twinbrook Soccer Academy",
+      "name": "Kiyizi Jonathan",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Msingi Soccer Academy",
+      "name": "Oguma Jerry",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "El Cambio Academy",
+      "name": "Ofoyrwoth Junior",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "St. Mary's Kitende Soccer Academy",
+      "name": "Ssekyanzi Alex",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/fufa-academies-league-st-marys-kitende-sa-crowned-inaugural-winners/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "St. Mary's Kitende Soccer Academy",
+      "name": "Katerega John Mary",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/prosper-sa-st-marys-kitende-sa-set-for-inaugural-fufa-academies-league-final/"
+      ],
+      "aliases": [
+        "Kateregga John Mary",
+        "John Mary Katerega"
+      ]
+    },
+    {
+      "team": "Buddo Soccer Academy",
+      "name": "Katumba Obed",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Isra Soccer Academy",
+      "name": "Ssenyange Latif",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Kayda Soccer Academy",
+      "name": "Nsubuga Shaban",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Kayda Soccer Academy",
+      "name": "Lule Simon",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Maroons FC Soccer Academy",
+      "name": "Ocen Charles",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Maroons FC Soccer Academy",
+      "name": "Mabil Aguek Ayuen Anyieth",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Maroons FC Soccer Academy",
+      "name": "Alimuke Edwin Toko",
+      "position": "",
+      "sources": [
+        "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Ebenezer Soccer Academy",
+      "name": "Yokoshani Gagyo",
+      "position": "",
+      "sources": [
+        "https://raysofgraceacademy.org/fufa-academies-league-rays-of-grace-academy-stage-stunning-comeback-to-win-on-matchday-4/"
+      ],
+      "aliases": []
+    },
+    {
+      "team": "Teletubbies Kids Soccer Academy",
+      "name": "Patrick Dhamuzungu",
+      "position": "",
+      "sources": [
+        "https://teletubbieskidsacademy.com/"
+      ],
+      "aliases": []
+    }
+  ],
+  "sources": {
+    "opening": "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/",
+    "continuation": "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/",
+    "final_preview": "https://fufa.co.ug/prosper-sa-st-marys-kitende-sa-set-for-inaugural-fufa-academies-league-final/",
+    "final": "https://fufa.co.ug/fufa-academies-league-st-marys-kitende-sa-crowned-inaugural-winners/",
+    "rays_squad": "https://raysofgraceacademy.org/rays-of-grace-academy-names-squad-for-fufa-academies-league-matchday-1/",
+    "rhinos": "https://fufa.co.ug/uganda-rhinos-fifa-u-15-world-cup-festival-azerbaijan-2026-campaign-highlights-the-importance-of-youth-development/"
+  }
+}

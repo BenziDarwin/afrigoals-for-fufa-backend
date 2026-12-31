@@ -108,3 +108,17 @@ Missing tables/columns in these modules return HTTP 503 with a migration-require
 - PUT `/matches/:match_id/publication`: root/own competition manager explicitly publishes headline/summary/media notes or withdraws a publication. Result and review approval are prerequisites.
 
 All paths are relative to `/api/v1`. New audience accounts are denied legacy operational API families, even when a direct URL is supplied. Middleware navigation is a convenience; API authorisation remains authoritative.
+
+
+## Catalogue-based professional registration (football and futsal)
+
+This supersedes free-text league_name / club_name ownership creation at POST /api/v1/auth/register. Existing accounts are unchanged.
+
+- GET /api/v1/registration/competitions?discipline=futsal is public and returns signup-enabled competitions, category, playing discipline, format and game settings.
+- GET /api/v1/registration/competitions/:league_id/teams is public and returns teams registered in that competition with its matching discipline.
+- POST /api/v1/auth/register accepts full_name, email, password, role, discipline, competition_type, league_id and (for club_manager / coach) club_id. A professional request creates a fan account plus requested_role and a pending access request; it does not grant the requested professional authority immediately.
+- GET /api/v1/league/access-requests and POST /api/v1/league/access-requests/:request_id/review allow an assigned league manager to review club-manager, coach and analyst requests within that league. A league manager cannot approve league-manager authority. Platform administrators retain /admin/access-requests.
+- Login and current-user responses include dashboard_scope (discipline, competition_name, team_name and approved assignment IDs). These are derived from stored assignments, not client preferences.
+- Creating a club as a league manager joins it to that manager's own league if no league_ids are supplied; an explicit foreign league is forbidden. Club and competition disciplines must match, and club creation / membership commit atomically.
+
+Synthetic test data is documented in docs/futsal-demo-guide.md. All demo names and match publications are labelled Demo; normal account approval still applies to new public signups.

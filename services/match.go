@@ -110,8 +110,9 @@ func buildClubWithFormationResponse(club models.Club, formation *models.Formatio
 
 func buildMatchResponse(match models.Match) fiber.Map {
 	return fiber.Map{
-		"id":           match.ID,
-		"uuid":         match.UUID,
+		"id":         match.ID,
+		"uuid":       match.UUID,
+		"discipline": match.Discipline, "game_settings": match.GameSettings.Effective(match.Discipline),
 		"league_id":    match.LeagueID,
 		"league":       match.League,
 		"home_club_id": match.HomeClubID,
@@ -283,8 +284,9 @@ func ListMatches(c *fiber.Ctx) error {
 		formationsList := buildFormationsResponse(match.Formations)
 
 		matchList[i] = fiber.Map{
-			"id":           match.ID,
-			"uuid":         match.UUID,
+			"id":         match.ID,
+			"uuid":       match.UUID,
+			"discipline": match.Discipline, "game_settings": match.GameSettings.Effective(match.Discipline),
 			"league_id":    match.LeagueID,
 			"league":       match.League,
 			"home_club_id": match.HomeClubID,
@@ -403,8 +405,9 @@ func CreateMatch(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"message": "Match created successfully",
 		"match": fiber.Map{
-			"id":           match.ID,
-			"uuid":         match.UUID,
+			"id":         match.ID,
+			"uuid":       match.UUID,
+			"discipline": match.Discipline, "game_settings": match.GameSettings.Effective(match.Discipline),
 			"league_id":    match.LeagueID,
 			"home_club_id": match.HomeClubID,
 			"away_club_id": match.AwayClubID,
@@ -469,6 +472,9 @@ func UpdateMatch(c *fiber.Ctx) error {
 				"error": "League not found",
 			})
 		}
+		if league.Discipline != match.Discipline {
+			return fiber.NewError(409, "A match cannot move between football and futsal competitions")
+		}
 		updates["league_id"] = *req.LeagueID
 	}
 
@@ -480,6 +486,9 @@ func UpdateMatch(c *fiber.Ctx) error {
 				"error": "Home club not found",
 			})
 		}
+		if club.Discipline != match.Discipline {
+			return fiber.NewError(400, "Choose a team of the match playing discipline")
+		}
 		updates["home_club_id"] = *req.HomeClubID
 	}
 
@@ -490,6 +499,9 @@ func UpdateMatch(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 				"error": "Away club not found",
 			})
+		}
+		if club.Discipline != match.Discipline {
+			return fiber.NewError(400, "Choose a team of the match playing discipline")
 		}
 		updates["away_club_id"] = *req.AwayClubID
 	}
@@ -546,8 +558,9 @@ func UpdateMatch(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"message": "Match updated successfully",
 		"match": fiber.Map{
-			"id":           match.ID,
-			"uuid":         match.UUID,
+			"id":         match.ID,
+			"uuid":       match.UUID,
+			"discipline": match.Discipline, "game_settings": match.GameSettings.Effective(match.Discipline),
 			"league_id":    match.LeagueID,
 			"home_club_id": match.HomeClubID,
 			"away_club_id": match.AwayClubID,

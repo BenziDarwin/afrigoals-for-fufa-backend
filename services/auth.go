@@ -14,256 +14,19 @@ import (
 
 // RegisterUser creates a new user account
 func RegisterUser(c *fiber.Ctx) error {
-	var req struct {
-		Email      string `json:"email"`
-		FullName   string `json:"full_name,omitempty"`
-		Password   string `json:"password"`
-		Role       string `json:"role"`
-		LeagueName string `json:"league_name,omitempty"`
-		ClubName   string `json:"club_name,omitempty"`
-		Country    string `json:"country,omitempty"`
-		LeagueID   *uint  `json:"league_id,omitempty"`
+	var req registrationRequest
+	if c.BodyParser(&req) != nil {
+		return fiber.NewError(400, "Invalid request body")
 	}
-
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Invalid request body",
-		})
-	}
-
-	// Validate required fields
-	if req.Email == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Email is required",
-		})
-	}
-
-	if req.Password == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Password is required",
-		})
-	}
-
-	if len(req.Password) < 8 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Password must be at least 8 characters long",
-		})
-	}
-
-	if req.Role == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "Role is required",
-		})
-	}
-
-	role := models.UserRole(strings.TrimSpace(req.Role))
-
-	// An unrecognised role is a client error, so name the accepted values.
-	if !models.IsValidRole(role) {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error":         "Invalid role",
-			"allowed_roles": models.SelfRegisterableRoles(),
-		})
-	}
-
-	// A recognised but privileged role is an authorization decision, so say
-	// nothing about which roles exist beyond the ones already offered above.
-	if !models.IsSelfRegisterable(role) {
-		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-			"error": "This role cannot be self-registered. Contact a platform administrator.",
-		})
-	}
-
-	// Validate role-specific requirements
-	if role == models.LeagueAdmin {
-		if req.LeagueName == "" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "League name is required for league administrator role",
-			})
-		}
-		if req.Country == "" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "Country is required for league administrator role",
-			})
-		}
-	}
-
-	if role == models.ClubManager {
-		if req.ClubName == "" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-				"error": "Club name is required for club manager role",
-			})
-		}
-	}
-
-	// NOTE:
-	// DataAnalyst league assignment is OPTIONAL now (restriction removed).
-
-	// Check if user already exists
-	var existingUser models.User
-	if err := database.DB.Where("email = ?", req.Email).First(&existingUser).Error; err == nil {
-		return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-			"error": "User with this email already exists",
-		})
-	}
-
-	// Hash password
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	user, err := registerCatalogAccount(database.DB, req)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to process password",
-		})
+		return err
 	}
-
-	// Start transaction
-	tx := database.DB.Begin()
-	defer func() {
-		if r := recover(); r != nil {
-			tx.Rollback()
-		}
-	}()
-
-	var leagueID *uint // pointer allows NULL
-	var clubID *uint
-
-	// Handle League Admin registration
-	if role == models.LeagueAdmin {
-		var league models.League
-		if err := tx.Where("name = ? AND country = ?", req.LeagueName, req.Country).First(&league).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				league = models.League{
-					Name:        req.LeagueName,
-					Country:     req.Country,
-					Description: "Managed via Afrigoals",
-				}
-				if err := tx.Create(&league).Error; err != nil {
-					tx.Rollback()
-					return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-						"error": "Failed to create league",
-					})
-				}
-			} else {
-				tx.Rollback()
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-					"error": "Database error",
-				})
-			}
-		}
-		leagueID = &league.ID
-	}
-
-	// Handle Club Manager registration
-	if role == models.ClubManager {
-		var club models.Club
-		if err := tx.Where("name = ?", req.ClubName).First(&club).Error; err != nil {
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				club = models.Club{
-					Name:    req.ClubName,
-					Country: req.Country,
-				}
-				if err := tx.Create(&club).Error; err != nil {
-					tx.Rollback()
-					return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-						"error": "Failed to create club",
-					})
-				}
-			} else {
-				tx.Rollback()
-				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-					"error": "Database error",
-				})
-			}
-		} else {
-			if club.IsExternal {
-				tx.Rollback()
-				return fiber.NewError(403, "External club registration requires an administrator")
-			}
-			// Club exists, check if it already has a manager
-			var existingManager models.User
-			if err := tx.Where("club_id = ? AND role = ?", club.ID, models.ClubManager).First(&existingManager).Error; err == nil {
-				tx.Rollback()
-				return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-					"error": "This club already has a manager",
-				})
-			}
-		}
-		clubID = &club.ID
-		leagueID = nil // Club managers have no league initially
-	}
-
-	// Data analyst registration (league OPTIONAL)
-	if role == models.DataAnalyst {
-		// If league_id provided, validate and assign; else allow NULL.
-		if req.LeagueID != nil {
-			var league models.League
-			if err := tx.First(&league, *req.LeagueID).Error; err != nil {
-				tx.Rollback()
-				return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-					"error": "Invalid league_id",
-				})
-			}
-			leagueID = &league.ID
-		} else {
-			leagueID = nil
-		}
-
-		clubID = nil
-	}
-
-	// Create user
-	user := models.User{
-		Email:    req.Email,
-		FullName: strings.TrimSpace(req.FullName),
-		Password: string(hashedPassword),
-		Role:     role,
-		ClubID:   clubID,
-		LeagueID: leagueID,
-	}
-
-	if err := tx.Create(&user).Error; err != nil {
-		tx.Rollback()
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to create user: " + err.Error(),
-		})
-	}
-
-	// Commit transaction
-	if err := tx.Commit().Error; err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to complete registration",
-		})
-	}
-
-	// Generate JWT token
-	token, err := middleware.CreateSession(c, &user)
+	token, err := middleware.CreateSession(c, user)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to create session",
-		})
+		return fiber.NewError(500, "Failed to create session")
 	}
-
-	// Load relationships for response
-	database.DB.Preload("League").Preload("Club").First(&user, user.ID)
-
-	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
-		"success": true,
-		"data": fiber.Map{
-			"user": fiber.Map{
-				"ID":        user.ID,
-				"UUID":      user.UUID.String(),
-				"Email":     user.Email,
-				"full_name": user.FullName,
-				"role":      user.Role,
-				"ClubID":    user.ClubID,
-				"Club":      user.Club,
-				"LeagueID":  user.LeagueID,
-				"League":    user.League,
-				"CreatedAt": user.CreatedAt,
-				"UpdatedAt": user.UpdatedAt,
-			},
-			"token": token,
-		},
-	})
+	return c.Status(201).JSON(fiber.Map{"success": true, "data": fiber.Map{"token": token, "user": fiber.Map{"id": user.ID, "uuid": user.UUID, "email": user.Email, "full_name": user.FullName, "role": user.Role, "requested_role": user.RequestedRole, "club_id": user.ClubID, "league_id": user.LeagueID}, "approval_required": professionalSignup(req.Role)}})
 }
 
 // LoginUser authenticates a user and returns a JWT token
@@ -317,11 +80,12 @@ func LoginUser(c *fiber.Ctx) error {
 		"message": "Login successful",
 		"token":   token,
 		"user": fiber.Map{
-			"id":        user.ID,
-			"uuid":      user.UUID.String(),
-			"email":     user.Email,
-			"full_name": user.FullName,
-			"role":      user.Role,
+			"id":             user.ID,
+			"uuid":           user.UUID.String(),
+			"email":          user.Email,
+			"full_name":      user.FullName,
+			"role":           user.Role,
+			"requested_role": user.RequestedRole, "dashboard_scope": dashboardScope(user),
 			"club_id":   user.ClubID,
 			"league_id": user.LeagueID,
 		},
@@ -354,11 +118,12 @@ func GetCurrentUser(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{
 		"user": fiber.Map{
-			"id":        fullUser.ID,
-			"uuid":      fullUser.UUID.String(),
-			"email":     fullUser.Email,
-			"full_name": fullUser.FullName,
-			"role":      fullUser.Role,
+			"id":             fullUser.ID,
+			"uuid":           fullUser.UUID.String(),
+			"email":          fullUser.Email,
+			"full_name":      fullUser.FullName,
+			"role":           fullUser.Role,
+			"requested_role": fullUser.RequestedRole, "dashboard_scope": dashboardScope(fullUser),
 			"club_id":   fullUser.ClubID,
 			"league_id": fullUser.LeagueID,
 			"league":    fullUser.League,
@@ -590,11 +355,12 @@ func ValidateToken(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"valid": true,
 		"user": fiber.Map{
-			"id":        user.ID,
-			"uuid":      user.UUID.String(),
-			"email":     user.Email,
-			"full_name": user.FullName,
-			"role":      user.Role,
+			"id":             user.ID,
+			"uuid":           user.UUID.String(),
+			"email":          user.Email,
+			"full_name":      user.FullName,
+			"role":           user.Role,
+			"requested_role": user.RequestedRole, "dashboard_scope": dashboardScope(*user),
 			"club_id":   user.ClubID,
 			"league_id": user.LeagueID,
 		},

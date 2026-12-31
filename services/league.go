@@ -40,8 +40,9 @@ func GetLeagueByID(c *fiber.Ctx) error {
 			"name":        league.Name,
 			"country":     league.Country,
 			"description": league.Description,
-			"clubs":       league.Clubs,
-			"users":       league.Users,
+			"discipline":  league.Discipline, "game_settings": league.GameSettings.Effective(league.Discipline), "competition_type": league.CompetitionType, "competition_format": league.CompetitionFormat,
+			"clubs": league.Clubs,
+			"users": league.Users,
 		},
 	})
 }
@@ -69,8 +70,9 @@ func GetLeagueByUUID(c *fiber.Ctx) error {
 			"name":        league.Name,
 			"country":     league.Country,
 			"description": league.Description,
-			"clubs":       league.Clubs,
-			"users":       league.Users,
+			"discipline":  league.Discipline, "game_settings": league.GameSettings.Effective(league.Discipline), "competition_type": league.CompetitionType, "competition_format": league.CompetitionFormat,
+			"clubs": league.Clubs,
+			"users": league.Users,
 		},
 	})
 }
@@ -129,10 +131,11 @@ func ListLeagues(c *fiber.Ctx) error {
 			"name":        league.Name,
 			"country":     league.Country,
 			"description": league.Description,
-			"club_count":  len(league.Clubs),
-			"user_count":  len(league.Users),
-			"created_at":  league.CreatedAt,
-			"updated_at":  league.UpdatedAt,
+			"discipline":  league.Discipline, "game_settings": league.GameSettings.Effective(league.Discipline), "competition_type": league.CompetitionType, "competition_format": league.CompetitionFormat,
+			"club_count": len(league.Clubs),
+			"user_count": len(league.Users),
+			"created_at": league.CreatedAt,
+			"updated_at": league.UpdatedAt,
 		}
 	}
 
@@ -153,10 +156,14 @@ func ListLeagues(c *fiber.Ctx) error {
 // CreateLeague creates a new league
 func CreateLeague(c *fiber.Ctx) error {
 	var req struct {
-		Name        string `json:"name"`
-		Country     string `json:"country"`
-		Description string `json:"description"`
-		ClubIDs     []uint `json:"club_ids"` // Optional: Associate clubs during creation
+		Discipline        string               `json:"discipline"`
+		GameSettings      *models.GameSettings `json:"game_settings"`
+		CompetitionType   string               `json:"competition_type"`
+		CompetitionFormat string               `json:"competition_format"`
+		Name              string               `json:"name"`
+		Country           string               `json:"country"`
+		Description       string               `json:"description"`
+		ClubIDs           []uint               `json:"club_ids"` // Optional: Associate clubs during creation
 	}
 
 	if err := c.BodyParser(&req); err != nil {
@@ -172,6 +179,16 @@ func CreateLeague(c *fiber.Ctx) error {
 		})
 	}
 
+	if req.CompetitionType == "" {
+		req.CompetitionType = "club"
+	}
+	if req.CompetitionFormat == "" {
+		req.CompetitionFormat = "league"
+	}
+	if !competitionType(req.CompetitionType) || !validCompetitionFormat(req.CompetitionFormat) {
+		return fiber.NewError(400, "Select a competition category and format")
+	}
+
 	// Check if league with same name already exists in the country
 	var existingLeague models.League
 	if err := database.DB.Where("name = ? AND country = ?", req.Name, req.Country).First(&existingLeague).Error; err == nil {
@@ -180,8 +197,31 @@ func CreateLeague(c *fiber.Ctx) error {
 		})
 	}
 
+	if req.Discipline == "" {
+		req.Discipline = "football"
+	}
+	if !models.ValidDiscipline(req.Discipline) {
+		return fiber.NewError(400, "Select football or futsal")
+	}
+	settings := models.DefaultGameSettings(req.Discipline)
+	if req.GameSettings != nil {
+		settings = *req.GameSettings
+	}
+	if err := settings.Validate(); err != nil {
+		return fiber.NewError(400, err.Error())
+	}
+	if len(req.ClubIDs) > 0 {
+		var count int64
+		if err := database.DB.Model(&models.Club{}).Where("id IN ? AND discipline=?", req.ClubIDs, req.Discipline).Count(&count).Error; err != nil {
+			return err
+		}
+		if int(count) != len(req.ClubIDs) {
+			return fiber.NewError(400, "Choose teams of the same playing discipline")
+		}
+	}
 	// Create league
 	league := models.League{
+		Discipline: req.Discipline, GameSettings: settings, CompetitionType: req.CompetitionType, CompetitionFormat: req.CompetitionFormat,
 		Name:        req.Name,
 		Country:     req.Country,
 		Description: req.Description,
@@ -227,7 +267,8 @@ func CreateLeague(c *fiber.Ctx) error {
 			"name":        league.Name,
 			"country":     league.Country,
 			"description": league.Description,
-			"clubs":       league.Clubs,
+			"discipline":  league.Discipline, "game_settings": league.GameSettings.Effective(league.Discipline), "competition_type": league.CompetitionType, "competition_format": league.CompetitionFormat,
+			"clubs": league.Clubs,
 		},
 	})
 }
@@ -316,7 +357,8 @@ func UpdateLeague(c *fiber.Ctx) error {
 			"name":        league.Name,
 			"country":     league.Country,
 			"description": league.Description,
-			"clubs":       league.Clubs,
+			"discipline":  league.Discipline, "game_settings": league.GameSettings.Effective(league.Discipline), "competition_type": league.CompetitionType, "competition_format": league.CompetitionFormat,
+			"clubs": league.Clubs,
 		},
 	})
 }
@@ -369,8 +411,9 @@ func GetLeaguesByCountry(c *fiber.Ctx) error {
 			"name":        league.Name,
 			"country":     league.Country,
 			"description": league.Description,
-			"club_count":  len(league.Clubs),
-			"created_at":  league.CreatedAt,
+			"discipline":  league.Discipline, "game_settings": league.GameSettings.Effective(league.Discipline), "competition_type": league.CompetitionType, "competition_format": league.CompetitionFormat,
+			"club_count": len(league.Clubs),
+			"created_at": league.CreatedAt,
 		}
 	}
 
@@ -488,6 +531,9 @@ func AddClubToLeague(c *fiber.Ctx) error {
 		})
 	}
 
+	if club.Discipline != league.Discipline {
+		return fiber.NewError(400, "Team and competition must have the same playing discipline")
+	}
 	// Add club to league (many-to-many)
 	if err := database.DB.Model(&league).Association("Clubs").Append(&club); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{

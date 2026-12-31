@@ -152,3 +152,19 @@ func TestPublicFootballAggregateLegacyTeamTags(t *testing.T) {
 		t.Fatalf("Incorrect aggregate: %+v", stats)
 	}
 }
+
+func TestHistoricalAcademyBonusPoints(t *testing.T) {
+	teams := []publicStandingTeam{{ID: 1, Name: "Academy A"}, {ID: 2, Name: "Academy B"}}
+	for _, tc := range []struct{ home, away, wantHome, wantAway int }{{3, 0, 4, 0}, {2, 0, 4, 0}, {1, 0, 3, 0}, {0, 0, 1, 1}, {0, 2, 0, 4}} {
+		rows := calculatePublicStandingsWithRules(teams, []publicStandingResult{{HomeID: 1, AwayID: 2, HomeScore: tc.home, AwayScore: tc.away}}, 3, 1, 0, 2, 1)
+		for _, row := range rows {
+			want := tc.wantHome
+			if row.ClubID == 2 {
+				want = tc.wantAway
+			}
+			if row.Points != want {
+				t.Fatalf("score %d-%d club %d: got %d want %d", tc.home, tc.away, row.ClubID, row.Points, want)
+			}
+		}
+	}
+}

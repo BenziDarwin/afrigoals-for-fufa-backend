@@ -27,7 +27,7 @@ func structuredEventRequested(c *fiber.Ctx) bool {
 	return json.Unmarshal(c.Body(), &request) == nil && request.Version == 1
 }
 
-func eventGeometry(event models.AnalysisEvent) (football.Geometry, error) {
+func eventGeometry(event models.AnalysisEvent, definitions ...football.Definitions) (football.Geometry, error) {
 	var start, end *football.Point
 	if event.StartX != nil && event.StartY != nil {
 		start = &football.Point{X: *event.StartX, Y: *event.StartY}
@@ -35,7 +35,11 @@ func eventGeometry(event models.AnalysisEvent) (football.Geometry, error) {
 	if event.EndX != nil && event.EndY != nil {
 		end = &football.Point{X: *event.EndX, Y: *event.EndY}
 	}
-	return football.CalculateGeometry(event.Type, start, end, event.AttackingDirection, football.DefaultDefinitions())
+	d := football.DefaultDefinitions()
+	if len(definitions) > 0 {
+		d = definitions[0]
+	}
+	return football.CalculateGeometry(event.Type, start, end, event.AttackingDirection, d)
 }
 
 func applyStructuredPatch(event *models.AnalysisEvent, body []byte) error {
@@ -217,7 +221,7 @@ func validateStructuredEvent(tx *gorm.DB, event *models.AnalysisEvent, match mod
 	if (event.StartX == nil) != (event.StartY == nil) || (event.EndX == nil) != (event.EndY == nil) {
 		return fiber.NewError(400, "Start and end coordinates must be supplied as pairs")
 	}
-	if _, err := eventGeometry(*event); err != nil {
+	if _, err := eventGeometry(*event, matchDefinitions(match)); err != nil {
 		return fiber.NewError(400, err.Error())
 	}
 	if creating && event.StartX == nil {
@@ -475,7 +479,7 @@ func SaveStructuredAnalysisEvent(c *fiber.Ctx) error {
 					}
 					event = previous
 					duplicate = true
-					geometry, _ = eventGeometry(event)
+					geometry, _ = eventGeometry(event, matchDefinitions(match))
 					return nil
 				}
 				event.ClientEventID = &key
@@ -538,7 +542,7 @@ func SaveStructuredAnalysisEvent(c *fiber.Ctx) error {
 			event.Source = "AI_CONFIRMED"
 			event.ConfidenceScore = aiCandidate.Confidence
 		}
-		derived, deriveErr := eventGeometry(event)
+		derived, deriveErr := eventGeometry(event, matchDefinitions(match))
 		if deriveErr != nil {
 			return deriveErr
 		}
@@ -553,7 +557,7 @@ func SaveStructuredAnalysisEvent(c *fiber.Ctx) error {
 				if sameStructuredFacts(existing, event) {
 					event = existing
 					duplicate = true
-					geometry, _ = eventGeometry(event)
+					geometry, _ = eventGeometry(event, matchDefinitions(match))
 					return nil
 				}
 			}
@@ -604,7 +608,7 @@ func SaveStructuredAnalysisEvent(c *fiber.Ctx) error {
 		if err := appendEventRevision(tx, event, before, actor.ID, action, reason.Reason); err != nil {
 			return err
 		}
-		geometry, _ = eventGeometry(event)
+		geometry, _ = eventGeometry(event, matchDefinitions(match))
 		if err := queueAutomaticEvidence(tx, event); err != nil {
 			return err
 		}

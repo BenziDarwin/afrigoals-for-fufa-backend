@@ -60,10 +60,12 @@ func substitutionViews(roster []substitutionPlayer, events []models.AnalysisEven
 	}
 	return rows
 }
-func validateSubstitutionTimeline(roster []substitutionPlayer, events []models.AnalysisEvent) error {
+func validateSubstitutionTimeline(roster []substitutionPlayer, events []models.AnalysisEvent, rolling ...bool) error {
 	players := map[uint]substitutionPlayer{}
 	active := map[uint]bool{}
 	entered := map[uint]bool{}
+	dismissed := map[uint]bool{}
+	allowReturn := len(rolling) > 0 && rolling[0]
 	for _, p := range roster {
 		if prior, ok := players[p.PlayerID]; ok && prior.ClubID != p.ClubID {
 			return fiber.NewError(409, "A player appears in both match squads. Correct the lineups first")
@@ -88,6 +90,7 @@ func validateSubstitutionTimeline(roster []substitutionPlayer, events []models.A
 	for _, e := range rows {
 		if e.Type == "red_card" && e.PlayerID != nil {
 			active[*e.PlayerID] = false
+			dismissed[*e.PlayerID] = true
 			entered[*e.PlayerID] = true
 			continue
 		}
@@ -103,8 +106,8 @@ func validateSubstitutionTimeline(roster []substitutionPlayer, events []models.A
 		if !active[off] {
 			return fiber.NewError(409, "The player coming off is not on the pitch at this time")
 		}
-		if active[on] || b.Starter || entered[on] {
-			return fiber.NewError(409, "The player coming on must be an unused substitute")
+		if active[on] || dismissed[on] || (!allowReturn && (b.Starter || entered[on])) {
+			return fiber.NewError(409, "The player coming on must be eligible and off the pitch")
 		}
 		active[off] = false
 		active[on] = true
@@ -142,7 +145,7 @@ func ListMatchSubstitutions(c *fiber.Ctx) error {
 		return academyWriteError(err)
 	}
 	c.Set("Cache-Control", "private, no-store")
-	return c.JSON(fiber.Map{"roster": roster, "substitutions": substitutionViews(roster, events)})
+	return c.JSON(fiber.Map{"discipline": match.Discipline, "game_settings": match.GameSettings.Effective(match.Discipline), "roster": roster, "substitutions": substitutionViews(roster, events)})
 }
 func CreateMatchSubstitution(c *fiber.Ctx) error {
 	actor, err := middleware.GetUserFromContext(c)
@@ -225,7 +228,7 @@ func CreateMatchSubstitution(c *fiber.Ctx) error {
 		event = models.AnalysisEvent{ConfidenceScore: &confidence, MatchID: id, VideoID: &req.VideoID, Type: "substitution", TeamID: &req.ClubID, PlayerID: &req.Off, SecondaryPlayerID: &req.On, TimestampSeconds: math.Round(req.Timestamp*1000) / 1000, MatchClockSeconds: req.MatchClock, Period: req.Period, Notes: &notes, CreatedBy: actor.ID, UpdatedBy: &actor.ID, Source: "ANALYST", Revision: 1, ClientEventID: &req.ClientID}
 		event.ID = ^uint(0)
 		rows = append(rows, event)
-		if err := validateSubstitutionTimeline(roster, rows); err != nil {
+		if err := validateSubstitutionTimeline(roster, rows, match.GameSettings.Effective(match.Discipline).RollingSubstitutions); err != nil {
 			return err
 		}
 		event.ID = 0
@@ -255,7 +258,7 @@ func validateSubstitutionRemoval(tx *gorm.DB, match models.Match, id uint) error
 			remaining = append(remaining, e)
 		}
 	}
-	if err := validateSubstitutionTimeline(roster, remaining); err != nil {
+	if err := validateSubstitutionTimeline(roster, remaining, match.GameSettings.Effective(match.Discipline).RollingSubstitutions); err != nil {
 		return fiber.NewError(409, "Correct later dependent substitutions before removing this event")
 	}
 	return nil

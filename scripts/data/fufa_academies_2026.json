@@ -1,0 +1,509 @@
+{
+  "import_key": "fufa-academies-2026-verified-v1",
+  "competition": "FUFA Academies League",
+  "season": "2026 - Inaugural pilot",
+  "starts_on": "2026-03-22",
+  "ends_on": "2026-10-11",
+  "country_code": "UG",
+  "format": "groups_knockout",
+  "sources": {
+    "circular": "https://fufa.co.ug/wp-content/uploads/2026/03/Circular-No.1213.pdf",
+    "opening": "https://fufa.co.ug/kasumba-angello-hat-trick-headlines-fufa-academies-league-opening-day/",
+    "continuation": "https://fufa.co.ug/young-stars-impress-as-fufa-academies-league-continues-competitive-run/",
+    "second_round": "https://voiceofbugerere.com/youth-football-fufa-academies-league-returns-this-weekend-for-the-second-round/",
+    "august_results": "https://voiceofbugerere.com/youth-football-rays-of-grace-complete-revenge-against-el-cambio-with-4-0-win/",
+    "final_preview": "https://fufa.co.ug/prosper-sa-st-marys-kitende-sa-set-for-inaugural-fufa-academies-league-final/",
+    "final": "https://fufa.co.ug/fufa-academies-league-st-marys-kitende-sa-crowned-inaugural-winners/"
+  },
+  "teams": [
+    {
+      "name": "Kayda Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Maroons FC Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Proline Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Teletubbies Kids Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Pase A Pase Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "KS Sparta 09 Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Isra Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Kampala Junior Team",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Prosper Soccer Academy",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Edgars Youth Programme",
+      "group": "Kampala",
+      "source": "second_round"
+    },
+    {
+      "name": "Rays of Grace Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Buddo Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Ebenezer Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Msingi Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Watoto Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Kyadondo Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "El Cambio Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Vipers SC Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "Twinbrook Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    },
+    {
+      "name": "St. Mary's Kitende Soccer Academy",
+      "group": "Buganda",
+      "source": "second_round"
+    }
+  ],
+  "matches": [
+    {
+      "date": "2026-03-22",
+      "home": "Proline Soccer Academy",
+      "away": "Prosper Soccer Academy",
+      "home_score": 1,
+      "away_score": 6,
+      "source": "opening",
+      "round_number": 1,
+      "bracket_slot": 1,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-22",
+      "home": "KS Sparta 09 Soccer Academy",
+      "away": "Edgars Youth Programme",
+      "home_score": 2,
+      "away_score": 2,
+      "source": "opening",
+      "round_number": 1,
+      "bracket_slot": 2,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-22",
+      "home": "Twinbrook Soccer Academy",
+      "away": "Msingi Soccer Academy",
+      "home_score": 2,
+      "away_score": 2,
+      "source": "opening",
+      "round_number": 1,
+      "bracket_slot": 1,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-22",
+      "home": "El Cambio Academy",
+      "away": "Rays of Grace Academy",
+      "home_score": 4,
+      "away_score": 1,
+      "source": "opening",
+      "round_number": 1,
+      "bracket_slot": 2,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-28",
+      "home": "St. Mary's Kitende Soccer Academy",
+      "away": "Ebenezer Soccer Academy",
+      "home_score": 3,
+      "away_score": 0,
+      "source": "continuation",
+      "round_number": 1,
+      "bracket_slot": 3,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-28",
+      "home": "Buddo Soccer Academy",
+      "away": "Kyadondo Soccer Academy",
+      "home_score": 1,
+      "away_score": 0,
+      "source": "continuation",
+      "round_number": 1,
+      "bracket_slot": 4,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-28",
+      "home": "Vipers SC Soccer Academy",
+      "away": "Watoto Soccer Academy",
+      "home_score": 2,
+      "away_score": 0,
+      "source": "continuation",
+      "round_number": 1,
+      "bracket_slot": 5,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-29",
+      "home": "Isra Soccer Academy",
+      "away": "Kayda Soccer Academy",
+      "home_score": 5,
+      "away_score": 2,
+      "source": "continuation",
+      "round_number": 1,
+      "bracket_slot": 3,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-29",
+      "home": "Teletubbies Kids Soccer Academy",
+      "away": "Kampala Junior Team",
+      "home_score": 0,
+      "away_score": 0,
+      "source": "continuation",
+      "round_number": 1,
+      "bracket_slot": 4,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-03-29",
+      "home": "Maroons FC Soccer Academy",
+      "away": "Pase A Pase Soccer Academy",
+      "home_score": 3,
+      "away_score": 0,
+      "source": "continuation",
+      "round_number": 1,
+      "bracket_slot": 5,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-01",
+      "home": "Kayda Soccer Academy",
+      "away": "Maroons FC Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 1,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": "09:00",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-01",
+      "home": "Proline Soccer Academy",
+      "away": "Teletubbies Kids Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 2,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": "10:40",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-01",
+      "home": "Pase A Pase Soccer Academy",
+      "away": "KS Sparta 09 Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 3,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": "12:20",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-01",
+      "home": "Isra Soccer Academy",
+      "away": "Kampala Junior Team",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 4,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": "14:00",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-01",
+      "home": "Prosper Soccer Academy",
+      "away": "Edgars Youth Programme",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 5,
+      "stage": "group",
+      "group": "Kampala",
+      "kickoff": "15:40",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-02",
+      "home": "Rays of Grace Academy",
+      "away": "Buddo Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 1,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": "09:00",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-02",
+      "home": "Ebenezer Soccer Academy",
+      "away": "Msingi Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 2,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": "10:40",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-02",
+      "home": "Watoto Soccer Academy",
+      "away": "Kyadondo Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 3,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": "12:20",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-02",
+      "home": "El Cambio Academy",
+      "away": "Vipers SC Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 4,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": "14:20",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-02",
+      "home": "Twinbrook Soccer Academy",
+      "away": "St. Mary's Kitende Soccer Academy",
+      "home_score": null,
+      "away_score": null,
+      "source": "second_round",
+      "round_number": 2,
+      "bracket_slot": 5,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": "15:40",
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-30",
+      "home": "Rays of Grace Academy",
+      "away": "El Cambio Academy",
+      "home_score": 4,
+      "away_score": 0,
+      "source": "august_results",
+      "round_number": 3,
+      "bracket_slot": 1,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-30",
+      "home": "Msingi Soccer Academy",
+      "away": "Twinbrook Soccer Academy",
+      "home_score": 3,
+      "away_score": 2,
+      "source": "august_results",
+      "round_number": 3,
+      "bracket_slot": 2,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-30",
+      "home": "Buddo Soccer Academy",
+      "away": "Kyadondo Soccer Academy",
+      "home_score": 3,
+      "away_score": 1,
+      "source": "august_results",
+      "round_number": 3,
+      "bracket_slot": 3,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-30",
+      "home": "Vipers SC Soccer Academy",
+      "away": "Watoto Soccer Academy",
+      "home_score": 3,
+      "away_score": 0,
+      "source": "august_results",
+      "round_number": 3,
+      "bracket_slot": 4,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-08-30",
+      "home": "St. Mary's Kitende Soccer Academy",
+      "away": "Ebenezer Soccer Academy",
+      "home_score": 1,
+      "away_score": 0,
+      "source": "august_results",
+      "round_number": 3,
+      "bracket_slot": 5,
+      "stage": "group",
+      "group": "Buganda",
+      "kickoff": null,
+      "extra_sources": []
+    },
+    {
+      "date": "2026-10-11",
+      "home": "St. Mary's Kitende Soccer Academy",
+      "away": "Prosper Soccer Academy",
+      "home_score": 1,
+      "away_score": 0,
+      "source": "final",
+      "round_number": 4,
+      "bracket_slot": 1,
+      "stage": "knockout",
+      "group": "",
+      "kickoff": "15:00",
+      "extra_sources": [
+        "final_preview"
+      ]
+    }
+  ],
+  "eligibility": {
+    "birth_years": [
+      2011,
+      2012
+    ],
+    "maximum_registered_players": 25,
+    "source": "circular"
+  },
+  "scoring": {
+    "win": 3,
+    "draw": 1,
+    "loss": 0,
+    "bonus_win_margin": 2,
+    "bonus_win_points": 1,
+    "sources": [
+      "second_round",
+      "final"
+    ]
+  },
+  "notes": "Partial historical import: 20 teams, 26 sourced fixtures, 16 recorded results. Ten August fixtures retain published scheduled kickoffs and unknown scores; their actual playing times/results remain unverified. Date-only results have kickoff_confirmed=false. Group round numbers 1/2/3 are import ordering buckets, not asserted original matchdays. Regional totals, player rosters, scorer events and private licensing records are not imported. Published finalist totals contain arithmetic discrepancies. Rules requiring verified duration and squad format have not been approved; competition_entries are intentionally not fabricated.",
+  "public_note": "Partial historical record: 20 academies, 26 sourced fixtures and 16 verified results. The August 1-2 fixtures show published schedules; their results are not yet recorded. Tables reflect only the imported results and are not the official final standings."
+}

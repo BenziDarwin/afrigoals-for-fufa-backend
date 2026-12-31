@@ -44,7 +44,11 @@ func queueAutomaticEvidence(tx *gorm.DB, event models.AnalysisEvent) error {
 	if video.DurationSec != nil {
 		duration = float64(*video.DurationSec)
 	}
-	geometry, _ := eventGeometry(event)
+	var match models.Match
+	if err := tx.First(&match, event.MatchID).Error; err != nil {
+		return err
+	}
+	geometry, _ := eventGeometry(event, matchDefinitions(match))
 	progressive := geometry.ProgressivePass != nil && *geometry.ProgressivePass
 	start, end := football.EvidenceWindow(event.Type, event.TimestampSeconds, duration, progressive)
 	if end <= start {

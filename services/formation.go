@@ -212,6 +212,9 @@ func CreateFormation(c *fiber.Ctx) error {
 		for _, player := range req.Unavailable {
 			ids = append(ids, player.PlayerID)
 		}
+		if err := validateGameLineup(tx, req.MatchID, req.ClubID, len(req.Lineup), len(req.Substitutes), ids); err != nil {
+			return err
+		}
 		if err := validateNationalFormation(c, tx, req.ClubID, req.MatchID, ids); err != nil {
 			return err
 		}
@@ -368,6 +371,16 @@ func UpdateFormation(c *fiber.Ctx) error {
 			for _, player := range current.Unavailable {
 				ids = append(ids, player.PlayerID)
 			}
+		}
+		starters, bench := len(current.Lineup), len(current.Substitutes)
+		if req.Lineup != nil {
+			starters = len(*req.Lineup)
+		}
+		if req.Substitutes != nil {
+			bench = len(*req.Substitutes)
+		}
+		if err := validateGameLineup(tx, formation.MatchID, formation.ClubID, starters, bench, ids); err != nil {
+			return err
 		}
 		if err := validateNationalFormation(c, tx, formation.ClubID, formation.MatchID, ids); err != nil {
 			return err

@@ -11,6 +11,8 @@ type Point struct {
 	Y float64 `json:"y"`
 }
 type Definitions struct {
+	PenaltyAreaRadiusM float64 `json:"penalty_area_radius_m"`
+	GoalHalfWidthM     float64 `json:"goal_half_width_m"`
 	Version            string  `json:"version"`
 	PitchLengthM       float64 `json:"pitch_length_m"`
 	PitchWidthM        float64 `json:"pitch_width_m"`
@@ -178,6 +180,9 @@ func CalculateGeometry(kind string, start, end *Point, direction string, definit
 	}
 	result.FinalThirdEntry = boolPointer(attackingStart.X < 200.0/3 && attackingEnd.X >= 200.0/3)
 	inBox := func(p Point) bool {
+		if definitions.PenaltyAreaRadiusM > 0 {
+			return math.Hypot((100-p.X)*definitions.PitchLengthM/100, math.Max(0, math.Abs(p.Y-50)*definitions.PitchWidthM/100-definitions.GoalHalfWidthM)) <= definitions.PenaltyAreaRadiusM
+		}
 		return (100-p.X)*definitions.PitchLengthM/100 <= 16.5 && math.Abs(p.Y-50)*definitions.PitchWidthM/100 <= 20.16
 	}
 	result.BoxEntry = boolPointer(!inBox(attackingStart) && inBox(attackingEnd))

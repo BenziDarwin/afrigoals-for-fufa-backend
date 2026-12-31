@@ -44,6 +44,7 @@ func SetupRoutes(app *fiber.App) {
 	// ========================================
 
 	api.Get("/countries", services.ListCountries)
+	api.Get("/public/competitions/:league_id", services.PublicCompetitionOverview)
 	api.Get("/public/competitions/:league_id/seasons", services.PublicCompetitionSeasons)
 	api.Get("/public/seasons/:season_id", services.PublicCompetitionSeason)
 	api.Get("/public/catalog", services.PublicFootballCatalog)
@@ -53,6 +54,8 @@ func SetupRoutes(app *fiber.App) {
 	api.Get("/public/articles", services.PublicArticles)
 	api.Get("/public/articles/:slug", services.PublicArticle)
 
+	api.Get("/registration/competitions", services.RegistrationCatalog)
+	api.Get("/registration/competitions/:league_id/teams", services.RegistrationTeams)
 	// Authentication Routes
 	auth := api.Group("/auth")
 	{
