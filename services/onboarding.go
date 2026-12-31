@@ -24,6 +24,7 @@ type registrationRequest struct {
 	OrganisationID  *uint           `json:"organisation_id"`
 	Discipline      string          `json:"discipline"`
 	CompetitionType string          `json:"competition_type"`
+	Country         string          `json:"country"`
 }
 
 func competitionType(value string) bool {
@@ -110,6 +111,9 @@ func validateRegistrationScope(tx *gorm.DB, req registrationRequest) error {
 		}
 		return err
 	}
+	if req.Country != "" && !strings.EqualFold(strings.TrimSpace(req.Country), league.Country) {
+		return fiber.NewError(400, "Selected competition does not belong to the chosen country")
+	}
 	if req.Discipline != "" && (!models.ValidDiscipline(req.Discipline) || req.Discipline != league.Discipline) {
 		return fiber.NewError(400, "Selected competition does not match the playing discipline")
 	}
@@ -159,6 +163,9 @@ func RegistrationCatalog(c *fiber.Ctx) error {
 	}
 	items := []competition{}
 	query := database.DB.Model(&models.League{}).Where("signup_enabled=true")
+	if country := strings.TrimSpace(c.Query("country")); country != "" {
+		query = query.Where("LOWER(country)=LOWER(?)", country)
+	}
 	if discipline := c.Query("discipline"); discipline != "" {
 		if !models.ValidDiscipline(discipline) {
 			return fiber.ErrBadRequest

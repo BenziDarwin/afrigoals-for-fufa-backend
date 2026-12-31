@@ -106,7 +106,22 @@ func TestFutsalOnboardingRollback(t *testing.T) {
 	if len(teams["teams"].([]any)) != 1 {
 		t.Fatal("registration team selection mixed competitions")
 	}
-	body := map[string]any{"email": "signup-" + suffix + "@example.invalid", "full_name": "Signup Test", "password": "testpass123", "role": "club_manager", "discipline": "futsal", "competition_type": "club", "league_id": own.ID, "club_id": team.ID}
+	body := map[string]any{"email": "signup-" + suffix + "@example.invalid", "full_name": "Signup Test", "password": "testpass123", "role": "club_manager", "discipline": "futsal", "competition_type": "club", "country": "Uganda", "league_id": own.ID, "club_id": team.ID}
+	countryCatalog := send("GET", "/catalog?country=Uganda&discipline=futsal", nil, 200)
+	for _, raw := range countryCatalog["competitions"].([]any) {
+		if raw.(map[string]any)["country"] != "Uganda" {
+			t.Fatal("foreign competition leaked into country selection")
+		}
+	}
+	if len(send("GET", "/catalog?country=UnlistedCountry", nil, 200)["competitions"].([]any)) != 0 {
+		t.Fatal("country filter ignored")
+	}
+	wrongCountry := map[string]any{}
+	for k, v := range body {
+		wrongCountry[k] = v
+	}
+	wrongCountry["country"] = "Kenya"
+	send("POST", "/register", wrongCountry, 400)
 	response := send("POST", "/register", body, 201)
 	data := response["data"].(map[string]any)
 	userData := data["user"].(map[string]any)
